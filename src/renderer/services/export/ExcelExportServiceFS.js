@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { buildExcelWorkbook } from './exportContent.js';
+import { buildExcelWorkbook } from './excelWorkbook.js';
 
 export default class ExcelExportServiceFS {
   /**

@@ -1,4 +1,5 @@
-import { buildCsvContent } from './exportContent.js';
+import { buildCsvContent } from './textExportContent.js';
+export { default as FileExporter } from './CsvExportServiceFS.js';
 import { downloadContent } from './browserDownload.js';
 import { getExportFileName } from './exportFormats.js';
 

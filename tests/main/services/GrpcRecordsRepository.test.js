@@ -9,6 +9,8 @@ import { grpc, loadProto } from '../../../src/main/utils/grpcLoader.js';
 import { GrpcRecordsRepository } from '../../../src/main/services/records/GrpcRecordsRepository.js';
 import { RecordsService } from '../../../src/main/services/RecordsService.js';
 import { RecordsHandler } from '../../../src/main/ipc/RecordsHandler.js';
+import { RecordsService as RendererRecordsService } from '../../../src/renderer/services/RecordsService.js';
+import { createRecordsState, createRecordsWorkflow } from '../../../src/renderer/services/records/recordsWorkflow.js';
 
 const capabilities = { available: true, list: true, upload: true, download: true, remove: true, create: true, update: true, delete: true, message: '' };
 const fileId = 'dd23bb90-0c56-42b4-8d81-b35c2455ed66';
@@ -16,6 +18,52 @@ const metadata = { id: fileId, name: 'отчёт.bin', size: '3', mime_type: 'ap
 const config = endpoint => ({ endpoint, caCertificate: Buffer.from('test CA'), tlsServerName: 'matrix.test', apiKey: 'client-secret', connectionTimeoutMs: 1000 });
 // Production still calls createSsl. Only loopback tests replace the credentials.
 const testGrpc = { ...grpc, credentials: { ...grpc.credentials, createSsl: () => grpc.credentials.createInsecure() } };
+
+test('opening the table checks capabilities once on the list transport and refresh observes revoked access', async () => {
+  const calls = [];
+  let canRead = true;
+  class Transport {
+    constructor(endpoint) { this.endpoint = endpoint; }
+    getCapabilities(_request, _metadata, _options, callback) {
+      calls.push([this.endpoint, 'capabilities']);
+      callback(null, { ...capabilities, list: canRead });
+      return { cancel() {} };
+    }
+    listRecords(_request, _metadata, _options, callback) {
+      calls.push([this.endpoint, 'list']);
+      callback(null, { columns: [], rows: [{ id: 'row-1', values: {}, files: [] }], total: '1' });
+      return { cancel() {} };
+    }
+    close() { calls.push([this.endpoint, 'close']); }
+  }
+  let connection = 0;
+  const repo = new GrpcRecordsRepository({
+    connectionService: { getResolvedConfig: async () => config(String(++connection)) },
+    dependencies: { grpc: testGrpc, loadProto: () => ({ matrix: { records: { v1: { Records: Transport } } } }) },
+  });
+  const main = new RecordsService({ repository: repo });
+  const state = createRecordsState();
+  const workflow = createRecordsWorkflow({ state, service: new RendererRecordsService({ getApi: () => main }) });
+  try {
+    await workflow.initialize();
+    assert.deepEqual(calls, [['1', 'capabilities'], ['1', 'list'], ['1', 'close']]);
+    assert.equal(state.error, '');
+    assert.equal(state.capabilities.list, true);
+    assert.deepEqual(state.rows.map(row => row.id), ['row-1']);
+    canRead = false;
+    await workflow.refresh();
+    assert.deepEqual(calls.slice(3), [['2', 'capabilities'], ['2', 'close']]);
+    assert.equal(state.capabilities.list, false);
+    assert.deepEqual(state.rows, []);
+    canRead = true;
+    await workflow.refresh();
+    assert.deepEqual(calls.slice(5), [['3', 'capabilities'], ['3', 'list'], ['3', 'close']]);
+    assert.equal(state.capabilities.list, true);
+    const unsupported = await main.readPage({ filters: { location: 'В РФ' } });
+    assert.match(unsupported.error, /не поддерживает фильтры/);
+    assert.deepEqual(calls.slice(8), [['4', 'capabilities'], ['4', 'close']]);
+  } finally { workflow.dispose(); await main.shutdown(); }
+});
 
 async function loopback(t, handlers = {}) {
   const requests = [];

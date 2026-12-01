@@ -1,4 +1,5 @@
-import { buildTxtContent } from './exportContent.js';
+import { buildTxtContent } from './textExportContent.js';
+export { default as FileExporter } from './TxtExportServiceFS.js';
 import { downloadContent } from './browserDownload.js';
 import { getExportFileName } from './exportFormats.js';
 

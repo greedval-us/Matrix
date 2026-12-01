@@ -55,22 +55,47 @@ export class GrpcRecordsRepository {
     finally { if (operation) this.finish(operation); }
   }
 
-  async getCapabilities() {
+  async withCapabilities(read) {
     let operation;
     try {
-      operation = await this.open();
-      return capabilitiesMetadata(await this.unary(operation, 'getCapabilities', {}));
+      let capabilities;
+      try {
+        operation = await this.open();
+        capabilities = capabilitiesMetadata(await this.unary(operation, 'getCapabilities', {}));
+      } catch (error) {
+        if (!(error instanceof ConfigurationError) && ![this.grpc.status.UNIMPLEMENTED, this.grpc.status.UNAVAILABLE].includes(error?.code)) throw error;
+        capabilities = capabilitiesMetadata();
+      }
+      return await read(capabilities, operation);
     } catch (error) {
-      if (error instanceof ConfigurationError || [this.grpc.status.UNIMPLEMENTED, this.grpc.status.UNAVAILABLE].includes(error?.code)) return capabilitiesMetadata();
       throw safeError(error);
     } finally { if (operation) this.finish(operation); }
   }
 
-  async list({ query, sort, page, pageSize, filters }) {
-    return this.execute(async operation => listMetadata(await this.unary(operation, 'listRecords', {
+  getCapabilities() {
+    return this.withCapabilities(capabilities => capabilities);
+  }
+
+  readPage(request) {
+    return this.withCapabilities(async (capabilities, operation) => {
+      if (!capabilities.list) return { capabilities, page: null };
+      if (request.filters && !capabilities.columnFilters) {
+        return { capabilities, error: 'Сервер не поддерживает фильтры по столбцам.' };
+      }
+      try { return { capabilities, page: await this.listOn(operation, request) }; }
+      catch (error) { return { capabilities, error: safeError(error).message }; }
+    });
+  }
+
+  async listOn(operation, { query, sort, page, pageSize, filters }) {
+    return listMetadata(await this.unary(operation, 'listRecords', {
       query, sort_key: sort?.key || '', sort_direction: sort?.direction || '', page, page_size: pageSize,
       ...(filters ? { filters } : {}),
-    })));
+    }));
+  }
+
+  list(request) {
+    return this.execute(operation => this.listOn(operation, request));
   }
 
   async createRecord({ values }) {

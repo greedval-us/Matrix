@@ -63,6 +63,25 @@ test("a failed status refresh keeps an established transport available for retry
   await service.dispose();
 });
 
+test("a connected search session streams each batch query without an extra status RPC", async () => {
+  const { service, clients, calls, ready } = fixture();
+  ready();
+  await service.connect();
+  let extraStatusCalls = 0;
+  const originalStatus = clients[0].getIndexStatus.bind(clients[0]);
+  clients[0].getIndexStatus = (...args) => { extraStatusCalls++; originalStatus(...args); };
+  for (const number of ["70000000000", "71111111111"]) {
+    const pending = service.search({ number });
+    await new Promise(resolve => setImmediate(resolve));
+    calls.at(-1).emit("end");
+    await pending;
+  }
+  assert.equal(extraStatusCalls, 0);
+  await service.getIndexStatus();
+  assert.equal(extraStatusCalls, 1);
+  await service.dispose();
+});
+
 test("dispose invalidates a connection still resolving configuration", async () => {
   const { service, clients, ready } = fixture();
   const pending = service.connect();
@@ -148,9 +167,11 @@ test("cancelling during a status refresh prevents sending a new search request",
   await service.connect();
   let finishStatus;
   clients[0].getIndexStatus = (_request, _metadata, _options, callback) => { finishStatus = callback; };
+  const refreshing = service.connect();
   const pending = service.search({ number: "70000000000" });
   service.cancel();
   finishStatus(null, { status: "running" });
+  await refreshing;
   assert.deepEqual(await pending, { cancelled: true });
   assert.equal(calls.length, 0);
   await service.dispose();

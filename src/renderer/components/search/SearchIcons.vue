@@ -46,15 +46,19 @@ watch(additionalSelected, (count, previousCount) => {
         <ChevronDown aria-hidden="true" class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': expanded }" />
       </button>
       <Transition name="search-options">
-      <div v-if="expanded" :id="'additional-fields-' + tabId" class="grid grid-cols-2 gap-2 pt-1">
-        <SearchFieldOption
-          v-for="option in additionalOptions"
-          :key="option.type"
-          :option="option"
-          :selected="option.type in selectedFields"
-          @toggle="searchUI.toggleField(tabId, option.type)"
-        />
-      </div>
+        <div v-show="expanded" :id="'additional-fields-' + tabId" :inert="!expanded" class="search-options">
+          <div class="search-options-clip">
+            <div class="grid grid-cols-2 gap-2 p-1.5">
+              <SearchFieldOption
+                v-for="option in additionalOptions"
+                :key="option.type"
+                :option="option"
+                :selected="option.type in selectedFields"
+                @toggle="searchUI.toggleField(tabId, option.type)"
+              />
+            </div>
+          </div>
+        </div>
       </Transition>
     </div>
   </div>
@@ -63,8 +67,10 @@ watch(additionalSelected, (count, previousCount) => {
 <style scoped>
 .search-fields-disclosure { transition: color var(--mx-motion-fast); }
 .search-fields-disclosure:hover { color: rgb(var(--mx-secondary-rgb)); }
-.search-options-enter-active { transition: opacity 180ms ease, transform 180ms ease; }
-.search-options-leave-active { transition: opacity 100ms ease; }
-.search-options-enter-from { opacity: 0; transform: translateY(-4px); }
-.search-options-leave-to { opacity: 0; }
+.search-options { display: grid; grid-template-rows: 1fr; margin-inline: -6px; }
+.search-options-clip { overflow: hidden; }
+.search-options-enter-active, .search-options-leave-active {
+  transition: grid-template-rows var(--mx-motion-standard) var(--mx-ease), opacity var(--mx-motion-fast);
+}
+.search-options-enter-from, .search-options-leave-to { grid-template-rows: 0fr; opacity: 0; }
 </style>

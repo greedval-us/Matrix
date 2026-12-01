@@ -352,13 +352,13 @@ test('records IPC validates senders before dispatch and unregisters all named ac
     uploadFiles: async (payload) => { calls.push(payload); return { cancelled: false, files: [] }; },
   }, { ipc, wrap: (_channel, callback) => callback, assertSender: (event) => { if (!event.trusted) throw new Error('untrusted sender'); } });
   handler.register();
-  assert.equal(requests.size, 8);
+  assert.equal(requests.size, Object.keys(IPC_CHANNELS.records).length);
   assert.throws(() => requests.get(IPC_CHANNELS.records.uploadFiles)({ trusted: false }, reference), /untrusted/);
   assert.equal(calls.length, 0);
   await requests.get(IPC_CHANNELS.records.uploadFiles)({ trusted: true }, reference);
   assert.deepEqual(calls, [reference]);
   handler.register();
-  assert.equal(requests.size, 8);
+  assert.equal(requests.size, Object.keys(IPC_CHANNELS.records).length);
   handler.shutdown();
   assert.equal(requests.size, 0);
 });

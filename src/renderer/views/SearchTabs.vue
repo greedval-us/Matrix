@@ -1,6 +1,6 @@
 <script setup>
-import { Plus, ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { ref, nextTick, watch } from 'vue';
+import { Plus } from 'lucide-vue-next';
+import { ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useTabStore } from '../stores/tabStore';
 import { useSearchUIStore } from '../stores/uistore/serchStoreUI';
@@ -13,14 +13,10 @@ const route = useRoute();
 const tabsContainer = ref(null);
 if (!tabStore.state.tabs.length) tabStore.addTab();
 
-function scrollTabs(offset) {
-  tabsContainer.value?.scrollBy({ left: offset, behavior: 'smooth' });
-}
-async function addTab() {
-  tabStore.addTab();
-  await nextTick();
-  tabsContainer.value?.scrollTo({ left: tabsContainer.value.scrollWidth, behavior: 'smooth' });
-}
+watch([tabsContainer, () => tabStore.state.activeTabId], ([container]) => {
+  container?.querySelector('[aria-current="page"]')?.closest('.search-tab')
+    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}, { flush: 'post' });
 watch(
   () => [route.query.key, route.query.value],
   ([key, value]) => {
@@ -39,14 +35,7 @@ watch(
 
 <template>
   <div class="flex h-full min-h-0 min-w-0 flex-col">
-    <div class="search-tabs-toolbar flex shrink-0 items-center gap-2 border-b border-matrix-border px-3 py-3 md:px-6">
-      <button
-        class="mx-icon-button !h-7 !w-7"
-        aria-label="Прокрутить вкладки влево"
-        @click="scrollTabs(-200)"
-      >
-        <ChevronLeft class="h-4 w-4" />
-      </button>
+    <div class="search-tabs-toolbar flex shrink-0 items-center gap-2 border-b border-matrix-border px-3 py-1 md:px-5">
       <nav
         ref="tabsContainer"
         class="search-tabs-list flex min-w-0 flex-1 gap-1.5 overflow-x-auto"
@@ -55,18 +44,12 @@ watch(
         <TabHeader v-for="tab in tabStore.state.tabs" :key="tab.id" :tab="tab" />
       </nav>
       <button
-        class="mx-icon-button !h-7 !w-7"
-        aria-label="Прокрутить вкладки вправо"
-        @click="scrollTabs(200)"
-      >
-        <ChevronRight aria-hidden="true" class="h-4 w-4" />
-      </button>
-      <button
         class="mx-button search-new-tab shrink-0 !px-3 !py-2 text-xs"
-        aria-label="Новый поиск"
-        @click="addTab"
+        aria-label="Новая вкладка"
+        title="Новая вкладка"
+        @click="tabStore.addTab()"
       >
-        <Plus class="h-4 w-4" /><span class="hidden sm:inline">Новый поиск</span>
+        <Plus aria-hidden="true" class="h-4 w-4" /><span class="hidden sm:inline">Новая вкладка</span>
       </button>
     </div>
     <SearchTabPanel />
@@ -78,10 +61,9 @@ watch(
   background: rgb(var(--mx-rail-rgb) / 0.62);
   backdrop-filter: blur(20px);
 }
-.search-tabs-list {
-  padding: 6px;
-  scrollbar-width: none;
+.search-tabs-list { padding: 6px; scrollbar-width: thin; }
+@media (prefers-reduced-motion: no-preference) {
+  .search-tabs-list { scroll-behavior: smooth; }
 }
-.search-tabs-list::-webkit-scrollbar { display: none; }
 .search-new-tab { min-height: 36px; }
 </style>

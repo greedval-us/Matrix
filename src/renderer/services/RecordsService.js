@@ -59,6 +59,13 @@ export class RecordsService {
 
   async list(request) { return normalizeRecordsPage(await this.getApi().list(request), request); }
 
+  async readPage(request) {
+    const result = await this.getApi().readPage(request);
+    const capabilities = normalizeRecordsCapabilities(result.capabilities);
+    if (!capabilities.list || result.error) return { capabilities, error: result.error };
+    return { capabilities, page: normalizeRecordsPage(result.page, request) };
+  }
+
   async createRecord({ values }) {
     return normalizeMutationRow(await this.getApi().createRecord({ values: normalizeControlValues(values, { create: true }) }));
   }

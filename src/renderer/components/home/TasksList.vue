@@ -1,32 +1,37 @@
 <script setup>
-import { Trash2, Check, Plus, ListTodo } from 'lucide-vue-next';
+import { computed } from 'vue';
+import { Trash2, Check, Plus } from 'lucide-vue-next';
 import { useTasksStore } from '../../stores/tasksStore';
 import { useModalsStore } from '../../stores/modals';
 const tasksStore = useTasksStore();
 const modals = useModalsStore();
+const activeTasks = computed(() => tasksStore.state.tasks.filter(task => !task.done).length);
 </script>
 
 <template>
   <section>
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <h2 class="text-sm font-semibold">Задачи</h2>
+    <div class="mb-3 flex min-h-9 items-center justify-between gap-2">
+      <h2 class="flex flex-wrap items-baseline gap-x-2 text-base font-semibold text-matrix-strong">
+        Задачи
+        <span v-if="tasksStore.state.tasks.length" class="text-sm font-normal tabular-nums text-matrix-muted">
+          {{ activeTasks ? `${activeTasks} в работе` : 'Все выполнены' }}
+        </span>
+      </h2>
       <button
-        class="mx-icon-button"
-        title="Добавить задачу"
+        class="flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-matrix-secondary transition-colors hover:bg-matrix-raised hover:text-matrix-strong"
         aria-label="Добавить задачу"
         @click="modals.openTaskModal()"
       >
-        <Plus class="h-4 w-4" />
+        <Plus aria-hidden="true" class="h-4 w-4" />Добавить
       </button>
     </div>
-    <div v-if="!tasksStore.state.tasks.length" class="mx-empty">
-      <ListTodo aria-hidden="true" class="mx-auto mb-3 h-6 w-6 text-matrix-muted" />Задач пока
-      нет.<br />Добавьте задачу, чтобы не забыть важное.
-    </div>
+    <p v-if="!tasksStore.state.tasks.length" class="pb-2 text-sm text-matrix-muted">
+      Пока нет задач.
+    </p>
     <ul v-else class="divide-y divide-matrix-border">
-      <li v-for="task in tasksStore.state.tasks" :key="task.id" class="flex items-start gap-3 py-4">
+      <li v-for="task in tasksStore.state.tasks" :key="task.id" class="flex items-start gap-3 py-3">
         <button
-          class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-matrix-control"
+          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-matrix-control transition-colors"
           :class="task.done ? '!border-matrix-accent bg-matrix-accent text-matrix-on-accent' : ''"
           :aria-label="task.done ? 'Возобновить задачу' : 'Завершить задачу'"
           :aria-pressed="task.done"
@@ -43,13 +48,13 @@ const modals = useModalsStore();
           >
             {{ task.title }}
           </h3>
-          <p class="mt-1 break-words text-sm leading-5 text-matrix-muted">{{ task.text }}</p>
+          <p v-if="task.text" class="mt-1 break-words text-sm leading-5 text-matrix-muted">{{ task.text }}</p>
           <p class="mt-2 text-xs text-matrix-muted">
             {{ new Date(task.createdAt).toLocaleString('ru-RU') }}
           </p>
         </div>
         <button
-          class="mx-icon-button !h-7 !w-7 hover:!text-rose-300"
+          class="mx-icon-button mx-icon-button-compact"
           title="Удалить задачу"
           aria-label="Удалить задачу"
           @click="tasksStore.deleteTask(task.id)"

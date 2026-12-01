@@ -1,8 +1,7 @@
 <script setup>
 import { computed, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual';
-import { Search, LoaderCircle } from 'lucide-vue-next';
-import { formatResultCount } from '../../constants/resultPresentation.js';
+import { Search } from 'lucide-vue-next';
 import SearchResultsStatus from './SearchResultsStatus.vue';
 import SearchSuggestions from './SearchSuggestions.vue';
 import SearchSourceCard from './SearchSourceCard.vue';
@@ -61,6 +60,7 @@ const virtualizer = useVirtualizer(computed(() => {
     estimateSize: index => estimateBlockSize(blocks[index]),
     scrollMargin: scrollMargin.value,
     scrollPaddingStart: 16,
+    useAnimationFrameWithResizeObserver: true,
     overscan: 2,
     // A streamed chunk can insert blocks above the current source.
     anchorTo: 'end',
@@ -87,9 +87,16 @@ watch([() => props.viewport, () => props.scrollLead, intro, list], ([viewport, l
       - viewport.clientTop + viewport.scrollTop;
   };
   updateMargin();
-  const observer = new ResizeObserver(updateMargin);
+  let frame;
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(updateMargin);
+  });
   for (const target of [viewport, lead, header]) if (target) observer.observe(target);
-  cleanup(() => observer.disconnect());
+  cleanup(() => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  });
 }, { flush: 'post' });
 
 watch(results, () => {
@@ -122,19 +129,7 @@ defineExpose({ scrollToSource });
 <template>
   <div class="mx-page search-results-page space-y-5">
     <div ref="intro" class="space-y-5">
-      <header class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 class="text-[26px] font-semibold tracking-tight">Результаты поиска</h2>
-          <p class="mt-1.5 max-w-xl text-sm leading-6 text-matrix-muted">
-            {{
-              hasSearched
-                ? 'Совпадения сгруппированы по источникам.'
-                : 'Совпадения появятся здесь после отправки запроса.'
-            }}
-          </p>
-        </div>
-        <span v-if="hasSearched" class="mx-badge mt-1">{{ formatResultCount(bases.length) }} источников</span>
-      </header>
+      <h2 class="text-[26px] font-semibold tracking-tight">Результаты</h2>
       <button v-if="reportState?.expanded === false" type="button"
         class="mx-button report-show-action" @click="searchUI.expandReport(tabId)">
         {{ reportState.report ? 'Показать собранный отчёт' : 'Показать сведения об отчёте' }}
@@ -151,38 +146,12 @@ defineExpose({ scrollToSource });
         :field-label="fieldLabel" @search="searchRelated"
       />
       <div
-        v-if="!bases.length && !error"
-        class="search-results-empty flex min-h-[380px] flex-col items-center justify-center rounded-3xl px-6 py-12 text-center"
+        v-if="!bases.length && !error && !loading && !meta?.cancelled && (hasSearched || !reportState)"
+        class="search-results-empty flex flex-col items-center justify-center gap-3 rounded-2xl px-6 py-12 text-center"
       >
-        <span
-          class="search-empty-icon mb-6 flex h-[72px] w-[72px] items-center justify-center rounded-[22px]"
-          ><LoaderCircle
-            aria-hidden="true"
-            v-if="loading"
-            class="h-7 w-7 animate-spin text-matrix-accent" /><Search
-            aria-hidden="true"
-            v-else
-            class="h-7 w-7 text-matrix-accent"
-        /></span>
-        <h3 class="text-lg font-semibold tracking-tight">
-          {{
-            loading
-              ? 'Ищем совпадения'
-              : !hasSearched
-                ? 'Начните с первого запроса'
-                : meta?.cancelled
-                  ? 'Поиск остановлен'
-                  : 'Совпадений не найдено'
-          }}
-        </h3>
-        <p class="mt-2 max-w-sm text-sm leading-6 text-matrix-muted">
-          {{
-            loading
-              ? 'Результаты будут появляться по мере получения.'
-              : !hasSearched
-                ? 'Выберите тип данных слева, заполните поле и нажмите «Найти совпадения».'
-                : 'Измените параметры поиска или проверьте доступность данных на сервере.'
-          }}
+        <Search aria-hidden="true" class="h-6 w-6 text-matrix-muted" />
+        <p class="text-sm text-matrix-muted">
+          {{ hasSearched ? 'Совпадений нет. Попробуйте изменить запрос.' : 'Здесь появятся найденные записи.' }}
         </p>
       </div>
     </div>
@@ -208,9 +177,8 @@ defineExpose({ scrollToSource });
 <style scoped>
 .search-results-page { max-width: 1100px; margin: 0 auto; }
 .search-result-list { overflow-anchor: none; }
-.search-results-empty { background: rgb(var(--mx-panel-rgb) / 0.38); }
-.search-empty-icon {
-  background: rgb(var(--mx-accent-rgb) / 0.08);
-  border: 1px solid rgb(var(--mx-accent-rgb) / 0.08);
+.search-results-empty {
+  min-height: clamp(160px, 32vh, 300px);
+  border: 1px dashed rgb(var(--mx-border-rgb));
 }
 </style>

@@ -16,3 +16,11 @@ export function getExportFormat(id) {
 export function getExportFileName(id) {
   return `${DEFAULT_EXPORT_NAME}.${getExportFormat(id).extension}`;
 }
+
+export async function exportSearchResults(data, format) {
+  const descriptor = EXPORT_FORMATS.find(({ id, fsFormat }) => id === format || fsFormat === format);
+  if (!descriptor) throw new Error(`Export format "${format}" is not supported`);
+  const adapters = await import(`./${descriptor.id}ExportService.js`);
+  const Exporter = format === descriptor.fsFormat ? adapters.FileExporter : adapters.default;
+  return new Exporter().export(data);
+}

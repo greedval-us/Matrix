@@ -1,4 +1,5 @@
 import { RECORDS_IDENTIFIER_MAX_LENGTH } from '../../../shared/constants/records.js';
+import { normalizeRecordsCapabilities } from '../../../shared/recordsCapabilities.js';
 import { RecordsError } from './recordsErrors.js';
 import { RECORDS_TRANSFER_LIMITS } from './recordsTransferPolicy.js';
 
@@ -42,12 +43,11 @@ export function fileReference({ rowId, fileId }) {
 }
 
 export function capabilitiesMetadata(value) {
-  const available = value?.available === true;
-  return { available, list: available && value.list === true, upload: available && value.upload === true,
-    download: available && value.download === true, remove: available && value.remove === true,
-    create: available && value.create === true, update: available && value.update === true, delete: available && value.delete === true,
-    columnFilters: available && value.list === true && value.column_filters === true,
-    message: available ? '' : RECORDS_SERVER_UNAVAILABLE_MESSAGE };
+  return normalizeRecordsCapabilities({
+    ...value,
+    columnFilters: value?.column_filters,
+    message: value?.available === true ? '' : RECORDS_SERVER_UNAVAILABLE_MESSAGE,
+  });
 }
 
 export function listMetadata(result) {

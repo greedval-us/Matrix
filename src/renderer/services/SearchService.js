@@ -15,13 +15,14 @@ export class SearchService {
   }
 
   async destroyClient(tabId) {
-    await this.searchAPI.destroyClient(tabId);
     delete this.clients[tabId];
     delete this.isSearching[tabId];
+    await this.searchAPI.destroyClient(tabId);
   }
 
   async search(tabId, payload, options = {}) {
-    if (!this.clients[tabId]) throw new Error(`Client not found for tab ${tabId}`);
+    const client = this.clients[tabId];
+    if (!client) throw new Error(`Client not found for tab ${tabId}`);
     if (this.isSearching[tabId]) throw new Error('Поиск в этой вкладке уже выполняется');
     this.isSearching[tabId] = true;
 
@@ -54,7 +55,7 @@ export class SearchService {
       } catch (error) {
         if (!requestError) throw error;
       } finally {
-        this.isSearching[tabId] = false;
+        if (this.clients[tabId] === client) this.isSearching[tabId] = false;
       }
     }
   }

@@ -38,6 +38,7 @@ export class RecordsHandler {
     this.unregister = registerIpcHandlers(this.ipc, {
       [channels.records.getCapabilities]: request('getCapabilities'),
       [channels.records.list]: request('list'),
+      [channels.records.readPage]: request('readPage'),
       [channels.records.createRecord]: request('createRecord'),
       [channels.records.updateRecord]: request('updateRecord'),
       [channels.records.deleteRecord]: request('deleteRecord'),

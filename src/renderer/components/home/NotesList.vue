@@ -1,5 +1,5 @@
 <script setup>
-import { Trash2, Plus, StickyNote } from 'lucide-vue-next';
+import { Trash2, Plus } from 'lucide-vue-next';
 import { useNotesStore } from '../../stores/notesStore';
 import { useModalsStore } from '../../stores/modals';
 const notesStore = useNotesStore();
@@ -8,26 +8,29 @@ const modals = useModalsStore();
 
 <template>
   <section>
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <h2 class="text-sm font-semibold">Заметки</h2>
+    <div class="mb-3 flex min-h-9 items-center justify-between gap-2">
+      <h2 class="flex items-baseline gap-2 text-base font-semibold text-matrix-strong">
+        Заметки
+        <span v-if="notesStore.state.notes.length" class="text-sm font-normal tabular-nums text-matrix-muted">
+          {{ notesStore.state.notes.length }}
+        </span>
+      </h2>
       <button
-        class="mx-icon-button"
-        title="Добавить заметку"
+        class="flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-matrix-secondary transition-colors hover:bg-matrix-raised hover:text-matrix-strong"
         aria-label="Добавить заметку"
         @click="modals.openNoteModal()"
       >
-        <Plus class="h-4 w-4" />
+        <Plus aria-hidden="true" class="h-4 w-4" />Добавить
       </button>
     </div>
-    <div v-if="!notesStore.state.notes.length" class="mx-empty">
-      <StickyNote aria-hidden="true" class="mx-auto mb-3 h-6 w-6 text-matrix-muted" />Сохраняйте
-      важные результаты<br />или добавьте свою первую заметку.
-    </div>
-    <ul v-else class="space-y-3">
+    <p v-if="!notesStore.state.notes.length" class="pb-2 text-sm text-matrix-muted">
+      Пока нет заметок.
+    </p>
+    <ul v-else class="divide-y divide-matrix-border">
       <li
         v-for="note in notesStore.state.notes"
         :key="note.id"
-        class="flex items-start gap-3 rounded-lg border border-matrix-border bg-matrix-input p-4"
+        class="flex items-start gap-3 py-3"
       >
         <div class="min-w-0 flex-1">
           <div
@@ -39,7 +42,7 @@ const modals = useModalsStore();
           </p>
         </div>
         <button
-          class="mx-icon-button !h-7 !w-7 hover:!text-rose-300"
+          class="mx-icon-button mx-icon-button-compact"
           title="Удалить заметку"
           aria-label="Удалить заметку"
           @click="notesStore.deleteNote(note.id)"

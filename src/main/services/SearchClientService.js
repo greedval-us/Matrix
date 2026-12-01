@@ -108,7 +108,7 @@ export class SearchClientService {
     this.searchPending = true;
     this.cancelled = false;
     try {
-      await this.connect();
+      if (!this.searchClient || this.connectionPromise) await this.connect();
       // Cancellation can arrive while TLS/status is still connecting, before a stream exists.
       if (this.cancelled) return { cancelled: true };
       const request = Object.fromEntries(SEARCH_FIELDS.map((field) => [field, String(payload?.[field] || "").trim()]));

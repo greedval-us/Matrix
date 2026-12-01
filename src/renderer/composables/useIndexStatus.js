@@ -4,6 +4,20 @@ import { getSearchApi } from '../infrastructure/desktopApi.js';
 export const STATUS_POLL_INTERVAL_MS = 15_000;
 export const PERCENT_COMPLETE = 100;
 
+const indexStatusLabels = new Map([
+  ['ready', 'Готов к поиску'],
+  ['completed', 'Готов к поиску'],
+  ['not_started', 'Индексация ещё не началась'],
+  ['pending', 'Ожидает индексации'],
+  ['running', 'Идёт индексация'],
+  ['paused', 'Индексация приостановлена'],
+  ['failed', 'Ошибка индексации'],
+]);
+
+export function formatIndexStatus(status) {
+  return indexStatusLabels.get(status) || status || 'Нет данных';
+}
+
 export function useIndexStatus({ searchAPI = getSearchApi(), scheduler = globalThis } = {}) {
   const status = shallowRef(null);
   const config = shallowRef(null);

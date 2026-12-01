@@ -35,8 +35,8 @@ const primaryColumns = computed(() => {
 });
 const pendingRowIds = computed(() => new Set(props.pendingRows));
 const hasRows = computed(() => props.rows.length > 0);
-const emptyMessage = computed(() => props.query.trim() || Object.keys(props.filters).length
-  ? 'Ничего не найдено' : 'В таблице пока нет записей');
+const hasSearchCriteria = computed(() => Boolean(props.query.trim() || Object.keys(props.filters).length));
+const emptyMessage = computed(() => hasSearchCriteria.value ? 'Ничего не найдено' : 'В таблице пока нет записей');
 
 watch(viewport, (element, _, onCleanup) => {
   if (!element) return;
@@ -197,16 +197,16 @@ function sortLabel(column) {
         </tbody>
       </table>
       <div v-if="!hasRows && !loading && !error" class="mx-empty records-empty">
-        <Search v-if="query.trim()" aria-hidden="true" class="records-empty-icon" />
+        <Search v-if="hasSearchCriteria" aria-hidden="true" class="records-empty-icon" />
         <Table2 v-else aria-hidden="true" class="records-empty-icon" />
         <p class="records-empty-title">{{ emptyMessage }}</p>
-        <p v-if="query.trim()">Попробуйте другой поисковый запрос.</p>
+        <p v-if="hasSearchCriteria">Измените условия поиска.</p>
       </div>
     </div>
     <div v-else-if="!loading && !error" class="mx-empty records-empty" :role="!available ? 'status' : undefined">
       <Table2 aria-hidden="true" class="records-empty-icon" />
       <p class="records-empty-title">{{ available ? emptyMessage : 'Таблица ожидает подключения' }}</p>
-      <p>{{ available ? 'Новые данные появятся здесь после загрузки.' : capabilities.message || RECORDS_UNAVAILABLE_MESSAGE }}</p>
+      <p v-if="!available">{{ capabilities.message || RECORDS_UNAVAILABLE_MESSAGE }}</p>
     </div>
   </section>
 </template>
@@ -220,7 +220,7 @@ function sortLabel(column) {
 .records-heading { position: sticky; top: 0; z-index: 2; padding: 8px 10px; border-bottom: 1px solid var(--mx-border); background: var(--mx-raised); color: rgb(var(--mx-secondary-rgb)); font-size: 12px; font-weight: 600; vertical-align: middle; }
 .records-heading-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .records-sort-button { display: flex; align-items: center; width: 100%; gap: 5px; padding: 3px 0; border-radius: 4px; text-align: left; }
-.records-sort-icon { width: 12px; height: 12px; flex: none; color: var(--mx-muted); }
+.records-sort-icon { width: 12px; height: 12px; flex: none; color: var(--mx-muted); transition: opacity var(--mx-motion-fast); }
 .records-sort-active { color: var(--mx-accent); }
 .records-heading[data-field="date"] { width: 96px; }
 .records-heading[data-field="source_id"] { width: 112px; }
@@ -241,6 +241,7 @@ function sortLabel(column) {
 .record-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 1px; }
 .record-details-toggle { width: auto; min-width: 32px; padding-inline: 4px; gap: 2px; color: var(--mx-accent); font-size: 11px; }
 .record-details-toggle[aria-expanded="true"] { background: var(--mx-raised); }
+.record-details-toggle .lucide-chevron-down { transition: transform var(--mx-motion-standard) var(--mx-ease); }
 .record-row-delete:hover:not(:disabled) { color: rgb(var(--mx-error-rgb)); background: var(--mx-error-surface); }
 .record-details { padding: 16px 18px; background: rgb(var(--mx-raised-rgb) / .5); border-bottom: 1px solid var(--mx-border); box-shadow: inset 2px 0 var(--mx-accent); }
 .record-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
@@ -253,6 +254,9 @@ function sortLabel(column) {
 .records-table-section > .records-empty { flex: 1; }
 .records-empty-icon { width: 28px; height: 28px; margin-bottom: 10px; color: var(--mx-muted); }
 .records-empty-title { color: rgb(var(--mx-text-rgb)); font-size: 15px; font-weight: 550; }
+@media (hover: hover) {
+  .records-sort-button:not(:hover):not(:focus-visible) .records-sort-icon:not(.records-sort-active) { opacity: .45; }
+}
 @container (max-width: 615px) {
   .record-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -33,18 +33,17 @@ const iconComponent = computed(() => icons[props.icon]);
   display: flex;
   align-items: center;
   gap: 11px;
-  min-height: 42px;
+  min-height: var(--sidebar-row-height, 42px);
   border-radius: 10px;
-  padding: 10px 15px;
+  padding: var(--sidebar-row-padding, 10px) 14px;
   color: rgb(var(--mx-muted-rgb));
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   transition:
     color var(--mx-motion-fast),
-    background var(--mx-motion-fast),
-    box-shadow var(--mx-motion-fast);
+    background var(--mx-motion-fast);
 }
 .sidebar-item:hover {
   color: rgb(var(--mx-strong-rgb));
@@ -53,7 +52,6 @@ const iconComponent = computed(() => icons[props.icon]);
 .sidebar-item-active {
   color: var(--mx-accent);
   background: rgb(var(--mx-accent-rgb) / 0.11);
-  box-shadow: inset 0 0 0 1px rgb(var(--mx-accent-rgb) / 0.05);
   font-weight: 600;
 }
 .sidebar-item-active:hover {
@@ -61,22 +59,10 @@ const iconComponent = computed(() => icons[props.icon]);
   background: rgb(var(--mx-accent-rgb) / 0.15);
 }
 .item-label {
-  display: none;
+  display: block;
   min-width: 0;
   overflow: hidden;
-  transition:
-    opacity var(--mx-motion-fast),
-    max-width var(--mx-motion-standard);
+  transition: opacity var(--mx-motion-fast);
 }
-@media (min-width: 768px) {
-  .item-label {
-    display: block;
-    max-width: 155px;
-    opacity: 1;
-  }
-  .is-collapsed .item-label {
-    max-width: 0;
-    opacity: 0;
-  }
-}
+.is-collapsed .item-label { opacity: 0; }
 </style>

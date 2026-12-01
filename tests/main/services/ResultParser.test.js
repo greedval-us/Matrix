@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   createRecordFingerprint,
   ResultParser,
-} from '../../../src/renderer/utils/ResultParser.js'
+} from '../../../src/shared/utils/ResultParser.js'
 
 test('result parser removes the service id field', () => {
   const parser = new ResultParser()
@@ -18,6 +18,25 @@ test('result parser removes the service id field', () => {
     ['number', '79000000000'],
     ['fio', 'Иванов Иван'],
   ])
+})
+
+test('parsing visible fields skips technical IDs without reading their values', () => {
+  const fields = Object.create({ inherited: 'ignored' })
+  fields.mail = 'person@example.test'
+  let idReads = 0
+  Object.defineProperty(fields, 'ID', {
+    enumerable: true,
+    get() {
+      idReads++
+      return 'technical-id'
+    },
+  })
+  fields.number = '79000000000'
+
+  const record = new ResultParser().parse({ object_data: { source_name: 'archive', fields } })
+
+  assert.equal(idReads, 0)
+  assert.deepEqual(record.fields, [['mail', 'person@example.test'], ['number', '79000000000']])
 })
 
 test('record fingerprints ignore field order but preserve every value difference', () => {

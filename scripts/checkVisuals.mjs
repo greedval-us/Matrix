@@ -9,10 +9,12 @@ import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import { IPC_CHANNELS as channels } from '../src/shared/constants/ipcChannels.js';
 import { DEFAULT_SERVER_CONFIG } from '../src/shared/constants/serverConfig.js';
 import { CONTROL_FILTER_FIELDS, CONTROL_LOCATIONS, CONTROL_RECORD_FIELDS } from '../src/shared/constants/controlRecord.js';
+import { checkRendererMemory, checkReloadCleanup } from './checkRendererMemory.mjs';
 
 // This harness renders fixture data only. It never opens the application's store or server.
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outputDirectory = path.join(projectDirectory, 'output', 'visuals');
+const memoryOnly = process.argv.includes('--memory');
+const outputDirectory = path.join(projectDirectory, 'output', memoryOnly ? 'memory' : 'visuals');
 mkdirSync(outputDirectory, { recursive: true });
 const progressPath = path.join(outputDirectory, 'harness.progress.log');
 writeFileSync(progressPath, '');
@@ -76,6 +78,7 @@ let splashDetails;
 let window;
 let failure;
 let measuredMinimumViewport;
+const memorySamples = [];
 
 function handle(channel, callback) {
   ipcMain.handle(channel, callback);
@@ -151,7 +154,8 @@ function registerFixtureApis() {
   handle(channels.search.getIndexStatus, () => fixtureStatus);
   handle(channels.search.createClient, (_event, tabId) => { sessions.add(tabId); return fixtureStatus; });
   handle(channels.search.destroyClient, (_event, tabId) => { sessions.delete(tabId); return true; });
-  handle(channels.search.listDatabases, () => [
+  handle(channels.search.listDatabases, () => fixtureConfig.endpoint === 'alternate.invalid:50051'
+    ? [{ name_table: 'alternate', name: 'Каталог второго подключения', count: '1' }] : [
     { name_table: 'visual_fixture', name: 'Демонстрационный каталог', type: 'Контакты',
       info: 'Искусственные записи для проверки интерфейса.', relevance_date: '2026', count: '24000', trust: '1' },
     { name_table: 'visual_archive', name: 'Тестовый архив', type: 'Архив',
@@ -200,7 +204,7 @@ function registerFixtureApis() {
         event.sender.send(channels.search.progress, { tabId, type: 'chunk', items: chunk, received });
         if (offset + chunk.length < items.length) await pause(5);
       }
-      const meta = { took_ms: 124, received, partial: false, ...fixtureStatus };
+      const meta = { took_ms: 124, received, total_hits: String(received), returned_hits: String(received), partial: false, ...fixtureStatus };
       event.sender.send(channels.search.progress, { tabId, type: 'completed', meta, received });
       return { meta, streamed: true };
     }
@@ -220,7 +224,8 @@ function registerFixtureApis() {
     event.sender.send(channels.search.progress, { tabId, type: 'chunk', items, received: items.length });
     // Keep the fixture stream asynchronous so its progress reaches the bridge before completion.
     await pause(30);
-    return { took_ms: 124, received: items.length, partial: false, ...fixtureStatus };
+    const count = items.filter(item => item.object_data).length;
+    return { took_ms: 124, received: count, total_hits: String(count), returned_hits: String(count), partial: false, ...fixtureStatus };
   });
   ipcMain.on(channels.search.cancel, cancelFixtureSearch);
   for (const channel of Object.values(channels.dialog)) handle(channel, (_event, payload) => {
@@ -234,6 +239,11 @@ function registerFixtureApis() {
   handle(channels.file.write, (_event, { filePath, data, isBinary }) => {
     const relative = path.relative(outputDirectory, path.resolve(filePath));
     assert.ok(relative && !relative.startsWith('..') && !path.isAbsolute(relative), 'Fixture writes must stay inside their output folder');
+    if (filePath.endsWith('.txt')) {
+      assert.equal(isBinary, false);
+      assert.ok(data.includes('Источник: Демонстрационный каталог'));
+      return true;
+    }
     assert.equal(isBinary, true);
     const bytes = Buffer.from(data);
     assert.equal(bytes.subarray(0, 2).toString(), 'PK', 'Word report must be a real ZIP-based DOCX');
@@ -246,13 +256,13 @@ function registerFixtureApis() {
 }
 
 function registerRecordsFixtures() {
-  handle(channels.records.getCapabilities, () => {
+  function getCapabilities() {
     const available = recordsFixture.mode !== 'unavailable';
     return { available, list: available, upload: available, download: available, remove: available, create: available, update: available, delete: available,
       columnFilters: available && recordsFixture.columnFilters,
       message: available ? '' : 'Тестовый сервер записей недоступен' };
-  });
-  handle(channels.records.list, async (_event, request) => {
+  }
+  async function list(request) {
     recordsFixture.requests.push(structuredClone(request));
     if (request.query === 'ошибка сервера') throw new Error('Тестовая ошибка загрузки записей');
     let rows = recordsFixture.mode === 'empty' ? [] : [...recordsFixture.rows];
@@ -284,6 +294,14 @@ function registerRecordsFixtures() {
     const response = structuredClone({ columns: recordsColumns, rows: rows.slice(start, start + request.pageSize), total });
     if (request.query === 'медленный') await pause(700);
     return response;
+  }
+  handle(channels.records.getCapabilities, getCapabilities);
+  handle(channels.records.list, (_event, request) => list(request));
+  handle(channels.records.readPage, async (_event, request) => {
+    const capabilities = getCapabilities();
+    if (!capabilities.list) return { capabilities, page: null };
+    try { return { capabilities, page: await list(request) }; }
+    catch (error) { return { capabilities, error: error.message }; }
   });
   for (const operation of ['createRecord', 'updateRecord', 'deleteRecord']) {
     handle(channels.records[operation], (_event, payload) => {
@@ -532,6 +550,7 @@ async function checkCinematicSplash() {
 }
 
 async function runVisualChecks() {
+  await navigate('/');
   await waitFor(() => document.querySelector('h1')?.textContent.includes('Рабочее пространство'));
   await waitFor(() => !document.body.textContent.includes('Загружаем рабочее пространство'));
   sidebarLogo = await waitFor(() => {
@@ -549,17 +568,27 @@ async function runVisualChecks() {
   const sidebarWidth = () => document.querySelector('.app-sidebar').getBoundingClientRect().width;
   const expandedWidth = await evaluate(sidebarWidth);
   progress(`sidebar expanded width=${expandedWidth}`);
-  await click('header.app-toolbar button[aria-label="Свернуть меню"]');
+  await click('button[aria-label="Свернуть меню"]');
   const collapsedWidth = await evaluate(sidebarWidth);
   progress(`sidebar collapsed width=${collapsedWidth}`);
   assert.ok(collapsedWidth < expandedWidth / 2, 'Sidebar collapse must release content space');
   await assertNoHorizontalOverflow('sidebar-collapsed');
-  await click('header.app-toolbar button[aria-label="Развернуть меню"]');
+  for (const viewport of [MINIMUM_WINDOW, VIEWPORT]) {
+    await window.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
+      ...viewport, deviceScaleFactor: await evaluate(() => devicePixelRatio), mobile: false,
+    });
+    await waitFor(width => innerWidth === width, viewport.width);
+    await evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
+  assert.ok(await evaluate(() => document.querySelector('.sidebar-toggle').getAttribute('aria-expanded') === 'false'),
+    'Returning to a wide window must preserve a manually collapsed sidebar');
+  await click('button[aria-label="Развернуть меню"]');
   await waitFor(expected => Math.abs(document.querySelector('.app-sidebar').getBoundingClientRect().width - expected) <= 1,
     expandedWidth);
   checks.push(`Sidebar: ${Math.round(expandedWidth)}px expanded / ${Math.round(collapsedWidth)}px collapsed`);
 
   const modalButton = 'button[aria-label="Добавить заметку"]';
+  assert.equal(await evaluate(selector => document.querySelectorAll(selector).length, modalButton), 1);
   await click(modalButton);
   await waitFor(() => document.querySelector('dialog')?.open);
   assert.equal(await evaluate(() => document.activeElement?.tagName), 'TEXTAREA');
@@ -581,6 +610,7 @@ async function runVisualChecks() {
 
   await navigate('/search');
   await waitFor(() => document.querySelectorAll('.search-field-option').length >= 4);
+  assert.ok(await evaluate(selector => Boolean(document.querySelector('.app-sidebar')?.querySelector(selector)), modalButton));
   await evaluate(() => {
     const phoneButton = [...document.querySelectorAll('.search-field-option')]
       .find(button => button.textContent.trim() === 'Телефон');
@@ -588,6 +618,10 @@ async function runVisualChecks() {
     phoneButton.click();
   });
   await waitFor(() => Boolean(document.querySelector('input[id$="-number"]')));
+  await click('button[aria-label="Подсказка по формату"]');
+  assert.ok(await evaluate(() => document.querySelector('[role="tooltip"]')?.textContent.includes('кодом страны')));
+  await evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  await waitFor(() => !document.querySelector('[role="tooltip"]'));
   await click('.search-fields-disclosure');
   assert.equal(await evaluate(() => document.querySelector('.search-fields-disclosure').getAttribute('aria-expanded')), 'true');
   await evaluate(() => {
@@ -612,6 +646,20 @@ async function runVisualChecks() {
   assert.equal(sessions.size, 0, 'Search session must be disposed after success');
   await capture('search-light');
 
+  await click(modalButton);
+  await setInput('dialog textarea', 'Для следующей проверки пригодится демонстрационный каталог.');
+  await click('dialog button[type="submit"]');
+  await waitFor(() => !document.querySelector('dialog'));
+  await click('button[aria-label="Добавить задачу"]');
+  await setInput('dialog input', 'Проверить каталог источников');
+  await click('dialog button[type="submit"]');
+  await waitFor(() => !document.querySelector('dialog'));
+  await navigate('/');
+  await waitFor(() => document.querySelector('.home-organizer')?.textContent.includes('Проверить каталог источников'));
+  assert.ok(await evaluate(() => document.querySelector('.home-organizer')?.textContent.includes('демонстрационный каталог')));
+  await capture('home-populated-light');
+  checks.push('Home: one local add action per list, global shortcuts from search, saved note and task visible');
+
   await navigate('/settings');
   await waitFor(() => Boolean([...document.querySelectorAll('input')].find(input => input.value === 'preview.invalid:50051')));
   await capture('settings-light');
@@ -625,7 +673,7 @@ async function runVisualChecks() {
     input.value = '79000000000\n79000000001';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await waitFor(() => document.body.textContent.includes('2 запросов'));
+  await waitFor(() => document.body.textContent.includes('Запросов: 2'));
   await capture('batch-light');
   await navigate('/info');
   await waitFor(() => document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow') === '100');
@@ -665,6 +713,10 @@ async function runVisualChecks() {
   await capture('search-minimum-light');
   await navigate('/');
   await capture('home-minimum-light');
+  assert.ok(await evaluate(() => {
+    const menu = document.getElementById('sidebar-navigation');
+    return menu.scrollHeight <= menu.clientHeight + 1;
+  }), 'All home navigation links must fit in the minimum desktop window');
   await navigate('/database');
   await capture('catalogue-minimum-light');
   await navigate('/package-search');
@@ -1149,6 +1201,38 @@ async function runReportChecks() {
   assert.deepEqual(rendererErrors, [], 'Report UI must not log runtime errors');
 }
 
+async function runBatchLogChecks() {
+  await navigate('/package-search');
+  await click('input[name="package-mode"][value="search"]');
+  await setInput('textarea', Array.from({ length: 75 }, (_, index) => String(79010000000 + index)).join('\n'));
+  reportFixture.folderOutcome = 'success';
+  await clickText('Начать поиск');
+  await waitFor(() => document.querySelector('ol li:last-child')?.textContent.includes('Пакетный поиск завершён.'));
+  assert.equal(await evaluate(() => document.querySelectorAll('ol li').length), 100);
+  assert.ok(await evaluate(() => document.querySelector('ol').textContent.includes('Сохранено: 75-')));
+  await click('button[aria-label="Предыдущие события"]');
+  await click('button[aria-label="Предыдущие события"]');
+  await waitFor(() => document.querySelector('ol').textContent.includes('Запрос 1 из 75'));
+  await clickText('К последним');
+  await waitFor(() => document.querySelector('ol li:last-child')?.textContent.includes('Пакетный поиск завершён.'));
+  reportFixture.folderOutcome = 'cancelled';
+  checks.push('Batch log keeps 100 mounted events, browses older events and returns to the newest text export');
+}
+
+async function checkCatalogConnectionChange() {
+  await navigate('/database');
+  await waitFor(() => document.querySelector('tbody')?.textContent.includes('Демонстрационный каталог'));
+  await navigate('/settings');
+  await waitFor(() => document.querySelector('input')?.value === 'preview.invalid:50051');
+  await setInput('form input', 'alternate.invalid:50051');
+  await click('form button[type="submit"]');
+  await waitFor(() => document.body.textContent.includes('Настройки подключения сохранены'));
+  await navigate('/database');
+  await waitFor(() => document.querySelector('tbody')?.textContent.includes('Каталог второго подключения'));
+  assert.equal(await evaluate(() => document.querySelectorAll('tbody tr').length), 1);
+  checks.push('Changing the saved connection replaces cached catalog sources on return');
+}
+
 async function runSearchScrollChecks() {
   await navigate('/search');
   if (!await evaluate(() => document.querySelector('input[id$="-number"]') !== null)) {
@@ -1300,6 +1384,15 @@ try {
   await window.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
     ...VIEWPORT, deviceScaleFactor: await evaluate(() => devicePixelRatio), mobile: false,
   });
+  if (memoryOnly) {
+    await checkRendererMemory({ debuggerClient: window.webContents.debugger, evaluate, navigate, waitFor, setInput,
+      searchNumber: LARGE_SEARCH_NUMBER, sessions, samples: memorySamples, progress });
+    await checkReloadCleanup(window.webContents, navigate);
+    checks.push('Reload released the search session, SQLite worker and temporary directory');
+    assert.deepEqual(rendererErrors, []);
+    console.log('Renderer memory check passed:', path.join(outputDirectory, 'report.json'));
+    return;
+  }
   await runUpdateChecks();
   if (!process.argv.includes('--updates-only')) {
   await runVisualChecks();
@@ -1307,6 +1400,9 @@ try {
   await runRecordsCrudChecks();
   await runReportChecks();
   await runSearchScrollChecks();
+  await runBatchLogChecks();
+  await checkCatalogConnectionChange();
+  assert.deepEqual(rendererErrors, [], 'Resizing and scrolling search results must not log renderer errors');
   await checkCinematicSplash();
   }
   progress('checks-passed');
@@ -1319,6 +1415,7 @@ try {
 } finally {
   await writeFile(path.join(outputDirectory, 'report.json'), JSON.stringify({
     passed: !failure, fixtureData: true, screenshots, checks, rendererErrors, error: failure,
+    ...(memoryOnly && { memorySamples }),
     minimumWindow: MINIMUM_WINDOW, minimumViewport: measuredMinimumViewport,
     primaryAccents,
     sidebarLogo, splashDetails,

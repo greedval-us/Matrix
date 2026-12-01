@@ -78,6 +78,10 @@ export class RecordsService {
     return this.repository.list(request);
   }
 
+  readPage(payload) {
+    return this.repository.readPage(listRequest(payload));
+  }
+
   async createRecord(payload) {
     const values = normalizeControlValues(payload?.values, { create: true });
     await this.requireCapability('create');

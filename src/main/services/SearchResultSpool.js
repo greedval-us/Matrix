@@ -2,12 +2,13 @@ import { readFile, mkdtemp, rmdir, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { ResultParser } from '../../renderer/utils/ResultParser.js';
+import { ResultParser } from '../../shared/utils/ResultParser.js';
 import { nonEmptyResultFields } from '../../shared/utils/resultFields.js';
+import { encodeCsvCell } from '../../shared/utils/csv.js';
 
 const workerSource = new URL('./searchResultSpoolWorker.js', import.meta.url);
 let workerUrl;
-const csvValue = value => `"${String(value).replaceAll('"', '""')}"`;
+const csvValue = value => encodeCsvCell(value, true);
 
 export class SearchResultSpool {
   static async create() {

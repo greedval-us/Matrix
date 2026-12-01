@@ -2,9 +2,9 @@ import { getExportFormat } from '../export/exportFormats.js';
 import { safeFileName } from '../../utils/searchQuery.js';
 import { createResultAccumulator } from './resultAccumulator.js';
 import { withSearchClient } from './searchSession.js';
-export async function runBatchSearch({ id, queries, field, formats, folder, searchService, fileService, prepareExport, exportResults, isCancelled, onLog }) {
+import { describeSearchCoverage, getSearchCoverage } from '../../utils/searchCoverage.js';
+export async function runBatchSearch({ id, queries, field, formats, folder, searchService, fileService, exportResults, isCancelled, onLog }) {
   await withSearchClient(searchService, id, async () => {
-    if (!isCancelled()) await prepareExport?.();
     for (const [index, value] of queries.entries()) {
       if (isCancelled()) break;
       onLog('Запрос ' + (index + 1) + ' из ' + queries.length);
@@ -19,7 +19,11 @@ export async function runBatchSearch({ id, queries, field, formats, folder, sear
           },
         });
         if (isCancelled() || response.meta?.cancelled) break;
-        onLog('Получено записей: ' + recordCount + (response.meta?.partial ? ' · индекс ещё обновляется, выдача частичная' : ''));
+        const coverage = getSearchCoverage(response.meta);
+        const notice = describeSearchCoverage(coverage);
+        const countInNotice = coverage.hitStatus === 'limited' && coverage.returned === BigInt(recordCount);
+        const count = countInNotice ? '' : `Получено записей: ${recordCount}`;
+        onLog([count, notice].filter(Boolean).join(' · '));
         for (const formatId of formats) {
           if (isCancelled()) break;
           const format = getExportFormat(formatId);

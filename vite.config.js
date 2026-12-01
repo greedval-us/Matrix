@@ -15,7 +15,6 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return;
-          if (id.includes('pdfmake') || id.includes('xlsx')) return 'vendor-export';
           if (id.includes('vue') || id.includes('pinia')) return 'vendor-vue';
           return undefined;
         },

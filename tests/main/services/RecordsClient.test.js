@@ -12,6 +12,10 @@ const deferred = () => { let resolve, reject; const promise = new Promise((yes, 
 function setup(overrides = {}, timers = {}) {
   const state = createRecordsState();
   const service = { getCapabilities: async () => capabilities, list: async () => page(), ...overrides };
+  service.readPage = async request => {
+    const permissions = await service.getCapabilities();
+    return { capabilities: permissions, page: permissions.list ? await service.list(request) : null };
+  };
   return { state, service, actions: createRecordsWorkflow({ state, service, ...timers }) };
 }
 

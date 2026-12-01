@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
-import { reactive, shallowReactive, shallowRef } from 'vue';
-import { defaultPatterns, defaultPlaceholders } from '../../../shared/constants/searchItems.js';
+import { onScopeDispose, reactive, shallowReactive, shallowRef } from 'vue';
+import { defaultPatterns, defaultPlaceholders, isDiskSearchQuery } from '../../../shared/constants/searchItems.js';
 import { iconsSerchs } from '../../constants/searchFields.js';
 import { buildSearchQuery, createSearchField, hasSearchValues, getQueryTitle } from '../../utils/searchQuery.js';
 import { createSearchResultState } from '../../utils/searchState.js';
@@ -35,13 +35,14 @@ export const useSearchUIStore = defineStore('searchUI', () => {
   const getFieldLabel = (type) => Object.hasOwn(translateKey, type) ? translateKey[type] : type;
   const getPlaceholder = (type) => defaultPlaceholders[type] || '';
   const getPattern = (type) => defaultPatterns[type] || '.*';
-  const getHelp = (type) => (help[type] || '') + (help.wildcards || '');
+  const getHelp = (type) => [help[type], help.wildcards].filter(Boolean).join('\n\n');
   const reports = createReportTabWorkflow({
     states: reportByTab,
     createState: () => shallowReactive(createReportTabState()),
     getTab, getQuery: getFullQuery, isSearchLoading: getLoading,
     createService: () => new ReportService(), saveReport,
   });
+  onScopeDispose(tabStore.onBeforeTabClose(clearTab));
 
   function updateState(id, key, value) {
     const tab = getTab(id);
@@ -78,7 +79,7 @@ export const useSearchUIStore = defineStore('searchUI', () => {
   function appendResults(id, data) {
     const tab = getTab(id);
     if (!tab || !Array.isArray(data)) return;
-    if (!resultsByTab.has(id)) resultsByTab.set(id, createResultAccumulator());
+    if (!resultsByTab.has(id)) resultsByTab.set(id, createResultAccumulator({ existingResults: tab.results }));
     tab.results.push(...resultsByTab.get(id).append(data));
   }
   function clearResults(id) {
@@ -92,6 +93,7 @@ export const useSearchUIStore = defineStore('searchUI', () => {
     if (tab) Object.assign(tab, { selectedFields: {}, collapsedFields: {} });
   }
   function clearTab(id) {
+    cancelSearch(id);
     reports.clear(id);
     delete activeBases[id];
     resultsByTab.delete(id);
@@ -106,7 +108,7 @@ export const useSearchUIStore = defineStore('searchUI', () => {
     pendingSearches.set(id, operation);
     const searchStore = useSearchStore();
     const hadLargeResults = Boolean(getLargeResults(id));
-    const largeResults = /^[0-9]{4,5}%$/u.test(String(query.number ?? '').trim());
+    const largeResults = isDiskSearchQuery(query);
     reports.collapse(id);
     clearResults(id);
     updateState(id, 'hasSearched', true);
@@ -149,6 +151,8 @@ export const useSearchUIStore = defineStore('searchUI', () => {
       if (operation.cancelled) setMeta(id, { cancelled: true });
       else setError(id, error?.message || String(error));
     } finally {
+      // The visible rows outlive the stream; its serialized deduplication keys need not.
+      resultsByTab.delete(id);
       if (!getTab(id) && largeResults) await searchStore.searchService.clearResults(id).catch(() => {});
       pendingSearches.delete(id);
       setLoading(id, false);
@@ -156,7 +160,7 @@ export const useSearchUIStore = defineStore('searchUI', () => {
   }
   function cancelSearch(id) {
     const operation = pendingSearches.get(id);
-    if (!operation) return;
+    if (!operation || operation.cancelled) return;
     operation.cancelled = true;
     useSearchStore().cancelSearch(id);
   }

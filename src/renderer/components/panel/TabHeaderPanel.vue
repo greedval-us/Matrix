@@ -5,12 +5,6 @@ import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
 defineProps({ tab: { type: Object, required: true } });
 const tabStore = useTabStore();
 const searchUI = useSearchUIStore();
-function closeTab(id) {
-  if (tabStore.state.tabs.length <= 1) return;
-  searchUI.cancelSearch(id);
-  searchUI.clearTab(id);
-  tabStore.closeTab(id);
-}
 </script>
 
 <template>
@@ -52,7 +46,7 @@ function closeTab(id) {
       type="button"
       class="mx-icon-button mx-icon-button-compact search-tab-close"
       :aria-label="'Закрыть вкладку ' + tab.title"
-      @click="closeTab(tab.id)"
+      @click="tabStore.closeTab(tab.id)"
     >
       <X aria-hidden="true" class="h-3 w-3" />
     </button>

@@ -36,3 +36,25 @@ test('rejecting a duplicate request does not clear the running request state', a
   await running;
   assert.equal(store.state.isSearching[1], false);
 });
+
+test('failed client disposal releases local state even when the search settles later', async () => {
+  let complete;
+  globalThis.window = { searchAPI: {
+    createClient: async () => ({ status: 'ready' }),
+    destroyClient: async () => { throw new Error('dispose failed'); },
+    onProgress: () => () => {},
+    run: () => new Promise(resolve => { complete = resolve; }),
+  } };
+  setActivePinia(createPinia());
+  const store = useSearchStore();
+  await store.createClient(1);
+  const pending = store.search(1, {});
+  await assert.rejects(store.destroyClient(1), /dispose failed/);
+  complete({ cancelled: true });
+  await pending;
+
+  assert.deepEqual(Object.keys(store.state.clients), []);
+  assert.deepEqual(Object.keys(store.state.isSearching), []);
+  await assert.rejects(store.search(1, {}), /Client not found/);
+  assert.deepEqual(Object.keys(store.state.isSearching), []);
+});

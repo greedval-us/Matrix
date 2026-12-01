@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { Search, Square, Download, LoaderCircle, FileText } from 'lucide-vue-next';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
+import { exportSearchResults } from '../../services/export/exportFormats.js';
 const props = defineProps({ tabId: { type: Number, required: true } });
 const searchUI = useSearchUIStore();
 const exporting = ref(false);
@@ -22,7 +23,6 @@ const activeFormat = computed({
   get: () => largeResults.value && !['csv', 'txt'].includes(exportFormat.value) ? 'csv' : exportFormat.value,
   set: value => { exportFormat.value = value; },
 });
-let exporter;
 async function handleExport() {
   exportError.value = '';
   exporting.value = true;
@@ -31,11 +31,7 @@ async function handleExport() {
       await searchUI.exportLargeResults(props.tabId, largeResults.value.token, activeFormat.value);
       return;
     }
-    if (!exporter) {
-      const { default: ExportManager } = await import('../../services/export/MenegerExport');
-      exporter = new ExportManager();
-    }
-    await exporter.export(results.value, exportFormat.value);
+    await exportSearchResults(results.value, exportFormat.value);
   } catch (error) {
     exportError.value = error?.message || 'Не удалось сохранить файл';
   } finally {
@@ -78,8 +74,8 @@ function handleSearch() {
       <FileText v-else aria-hidden="true" class="h-4 w-4 text-matrix-accent" />
       {{ reportLoading ? 'Собираем отчёт…' : 'Собрать отчёт' }}
     </button>
-    <p class="report-search-hint text-xs leading-5 text-matrix-muted">
-      Отчёт объединяет найденные данные по точным идентификаторам. ФИО, дата рождения и маски в сборе не участвуют.
+    <p v-if="hasSearchValue && !canCollectReport && !reportLoading && !loading" class="text-xs leading-5 text-matrix-muted">
+      Для отчёта нужен точный идентификатор, например телефон или ИНН.
     </p>
     <div v-if="hasRecords" class="search-export-controls flex items-center gap-2 pt-1">
       <select

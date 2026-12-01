@@ -1,10 +1,32 @@
 <script setup>
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next';
+import { computed, onMounted, onUnmounted, shallowRef } from 'vue';
+import { useRoute } from 'vue-router';
+import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-vue-next';
 import matrixLogo from '../../public/matrix.png';
 import { APP_DISPLAY_NAME } from '../../shared/constants/appDisplayName.js';
 import SidebarNav from './sidebar/SidebarNav.vue';
 import SidebarBot from './sidebar/SidebarBot.vue';
-const isCollapsed = defineModel({ type: Boolean, default: false });
+import AppUpdateIndicator from './updates/AppUpdateIndicator.vue';
+import { useAppearance } from '../composables/useAppearance.js';
+
+const route = useRoute();
+const { isDark, toggleAppearance } = useAppearance();
+const compactWindow = globalThis.matchMedia?.('(max-width: 959px)');
+const isCompact = shallowRef(compactWindow?.matches ?? false);
+const wideCollapsed = shallowRef(false);
+const compactCollapsed = shallowRef(true);
+const isCollapsed = computed(() => isCompact.value ? compactCollapsed.value : wideCollapsed.value);
+
+function toggleSidebar() {
+  fitSidebar();
+  const preference = isCompact.value ? compactCollapsed : wideCollapsed;
+  preference.value = !preference.value;
+}
+function fitSidebar() {
+  isCompact.value = compactWindow?.matches ?? false;
+}
+onMounted(() => compactWindow?.addEventListener('change', fitSidebar));
+onUnmounted(() => compactWindow?.removeEventListener('change', fitSidebar));
 </script>
 
 <template>
@@ -15,7 +37,7 @@ const isCollapsed = defineModel({ type: Boolean, default: false });
   >
     <router-link
       to="/"
-      class="sidebar-brand flex h-16 shrink-0 items-center gap-3"
+      class="sidebar-brand flex shrink-0 items-center gap-3"
       :aria-label="`${APP_DISPLAY_NAME} — главная`"
     >
       <img
@@ -27,16 +49,27 @@ const isCollapsed = defineModel({ type: Boolean, default: false });
       />
       <span class="brand-name sidebar-label">{{ APP_DISPLAY_NAME }}</span>
     </router-link>
-    <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-5">
+    <div id="sidebar-navigation" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2">
       <SidebarNav :collapsed="isCollapsed" />
     </div>
-    <SidebarBot v-model="isCollapsed" />
-    <div class="sidebar-footer hidden items-center justify-between gap-2 md:flex">
-      <span class="sidebar-label text-xs text-matrix-muted">Клиент поиска</span>
+    <SidebarBot v-if="route.name !== 'Home'" :collapsed="isCollapsed" />
+    <div class="sidebar-footer">
       <button
         class="mx-icon-button"
+        :aria-label="isDark ? 'Включить светлую тему' : 'Включить тёмную тему'"
+        :title="isDark ? 'Включить светлую тему' : 'Включить тёмную тему'"
+        @click="toggleAppearance"
+      >
+        <component :is="isDark ? Sun : Moon" aria-hidden="true" class="h-[18px] w-[18px]" />
+      </button>
+      <AppUpdateIndicator />
+      <button
+        class="mx-icon-button sidebar-toggle"
         :aria-label="isCollapsed ? 'Развернуть меню' : 'Свернуть меню'"
-        @click="isCollapsed = !isCollapsed"
+        :title="isCollapsed ? 'Развернуть меню' : 'Свернуть меню'"
+        :aria-expanded="!isCollapsed"
+        aria-controls="sidebar-navigation"
+        @click="toggleSidebar"
       >
         <component
           :is="isCollapsed ? PanelLeftOpen : PanelLeftClose"
@@ -50,15 +83,18 @@ const isCollapsed = defineModel({ type: Boolean, default: false });
 
 <style scoped>
 .app-sidebar {
-  width: 68px;
-  background: rgb(var(--mx-rail-rgb) / 0.8);
+  width: 216px;
+  background: rgb(var(--mx-rail-rgb));
   border-right: 1px solid rgb(var(--mx-border-rgb) / 0.8);
-  backdrop-filter: blur(24px);
-  transition: width var(--mx-motion-standard) cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: width var(--mx-motion-standard) var(--mx-ease);
   overflow: hidden;
 }
+.app-sidebar.is-collapsed {
+  width: 64px;
+}
 .sidebar-brand {
-  padding: 0 18px;
+  height: 76px;
+  padding: 0 16px;
   white-space: nowrap;
 }
 .brand-mark {
@@ -73,37 +109,28 @@ const isCollapsed = defineModel({ type: Boolean, default: false });
   letter-spacing: -0.04em;
 }
 .sidebar-label {
-  display: none;
+  display: block;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
-  transition:
-    opacity var(--mx-motion-fast),
-    max-width var(--mx-motion-standard);
+  transition: opacity var(--mx-motion-fast);
 }
+.is-collapsed .sidebar-label { opacity: 0; }
 .sidebar-footer {
-  min-height: 58px;
-  padding: 10px 16px;
-  border-top: 1px solid rgb(var(--mx-border-rgb) / 0.7);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 12px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--mx-border);
 }
-@media (min-width: 768px) {
-  .app-sidebar {
-    width: 232px;
-  }
-  .app-sidebar.is-collapsed {
-    width: 68px;
-  }
-  .sidebar-label {
-    display: block;
-    max-width: 160px;
-    opacity: 1;
-  }
-  .is-collapsed .sidebar-label {
-    max-width: 0;
-    opacity: 0;
-  }
-  .is-collapsed .sidebar-footer {
-    gap: 0;
-  }
+.sidebar-toggle { margin-left: auto; }
+.is-collapsed .sidebar-footer { justify-content: center; }
+.is-collapsed .sidebar-toggle { margin-left: 0; }
+@media (max-height: 620px) {
+  .app-sidebar { --sidebar-row-height: 34px; --sidebar-row-padding: 6px; }
+  .sidebar-brand { height: 54px; }
+  .sidebar-footer { padding-block: 6px; }
 }
 </style>

@@ -16,6 +16,9 @@ const definitions = [
 ];
 export const DEFAULT_SEARCH_FIELD = 'number';
 export const MIN_WILDCARD_LITERAL_LENGTH = 3;
+export function isDiskSearchQuery(query) {
+  return /^[0-9]{4,5}%$/u.test(String(query?.number ?? '').trim());
+}
 export const SEARCH_FIELDS = Object.freeze(definitions.map(([type, label, pattern, placeholder, wildcardPattern]) => Object.freeze({ type, label, pattern, placeholder, wildcardPattern })));
 export const SEARCH_FIELD_IDS = Object.freeze(SEARCH_FIELDS.map(({ type }) => type));
 export const PRIMARY_SEARCH_FIELD_IDS = Object.freeze(['fio', 'date_of_birth', 'number', 'mail']);

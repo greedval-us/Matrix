@@ -53,7 +53,7 @@ const selectedFields = computed(() => searchUI.getSelectedFields(props.tabId));
     </div>
     </TransitionGroup>
     <p v-if="!Object.keys(selectedFields).length" class="text-xs leading-6 text-matrix-muted">
-      Выберите тип данных выше, чтобы добавить поле.
+      Можно выбрать несколько полей.
     </p>
   </div>
 </template>

@@ -45,7 +45,7 @@ const lastSource = computed(() => Math.min(props.page * CATALOG_PAGE_SIZE, props
 </template>
 
 <style scoped>
-.catalog-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; flex-shrink: 0; gap: 8px 20px; padding: 12px 2px 0; color: var(--mx-muted); font-size: 12px; }
+.catalog-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; flex-shrink: 0; gap: 8px 20px; padding: 6px 16px; border-top: 1px solid var(--mx-border); color: var(--mx-muted); font-size: 12px; }
 .catalog-page-range, .catalog-page-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .catalog-page-navigation { display: flex; align-items: center; gap: 6px; }
 </style>

@@ -20,6 +20,7 @@ export function createPreloadApis(ipcRenderer) {
     recordsAPI: {
       getCapabilities: () => invoke(channels.records.getCapabilities),
       list: (payload) => invoke(channels.records.list, payload),
+      readPage: (payload) => invoke(channels.records.readPage, payload),
       createRecord: (payload) => invoke(channels.records.createRecord, payload),
       updateRecord: (payload) => invoke(channels.records.updateRecord, payload),
       deleteRecord: (payload) => invoke(channels.records.deleteRecord, payload),

@@ -9,7 +9,7 @@ import CsvExportService from '../../../src/renderer/services/export/csvExportSer
 import TxtExportService from '../../../src/renderer/services/export/txtExportService.js';
 import ManagerExport from '../../../src/renderer/services/export/MenegerExport.js';
 import { buildCsvContent, buildPdfDefinition, buildTxtContent } from '../../../src/renderer/services/export/exportContent.js';
-import { EXPORT_FORMATS, getExportFormat } from '../../../src/renderer/services/export/exportFormats.js';
+import { EXPORT_FORMATS, exportSearchResults, getExportFormat } from '../../../src/renderer/services/export/exportFormats.js';
 
 function captureDownload(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -109,6 +109,25 @@ test('CSV browser and filesystem exports retain their metadata quoting', async (
   const table = '\nfio,count,enabled\nИван,0,\n,,false\n';
   assert.equal(new CsvExportServiceFS().export(records), '\uFEFFИсточник: Архив\nОписание\n' + table);
   assert.equal(Buffer.from(await downloads[0].arrayBuffer()).toString('utf8'), '\uFEFF"Источник: Архив"\n"Описание"\n' + table);
+});
+
+test('CSV metadata and rows round-trip punctuation as individual cells in both exports', async (t) => {
+  const { downloads } = captureDownload(t);
+  const name = 'Архив, "Запад"';
+  const info = 'Описание\nна двух строках, "текст"';
+  const field = 'Колонка, "текст"';
+  const value = 'первая\rвторая';
+  const records = [
+    { type: 'object_data_base', source: 'test', name, info },
+    { type: 'object_data', source: 'test', fields: [[field, value]] },
+  ];
+  await exportSearchResults(records, 'csv');
+  const file = await exportSearchResults(records, 'csvFs');
+  for (const csv of [file, await downloads[0].text()]) {
+    const workbook = XLSX.read(csv.replace(/^\uFEFF/u, ''), { type: 'string', raw: true, FS: ',' });
+    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, blankrows: false });
+    assert.deepEqual(rows, [[`Источник: ${name}`], [info], [field], [value]]);
+  }
 });
 
 test('TXT browser and filesystem exports preserve identical Unicode text and group separators', async (t) => {

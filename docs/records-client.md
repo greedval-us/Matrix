@@ -14,6 +14,8 @@ The `/records` route displays dynamic columns and a fixed attachment column. Pro
 
 These shapes describe the client boundary. The adapter translates the separate protobuf contract in `src/protos/records.proto`.
 
+The table calls `readPage(request)`. Each read checks the current capabilities and requests rows over the same authenticated connection. The response includes the capabilities and the page, or a message when an authorized list request fails. Revoking list access clears the displayed rows.
+
 ```js
 // getCapabilities()
 {

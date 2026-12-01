@@ -6,10 +6,11 @@ defineProps({ collapsed: Boolean });
 </script>
 
 <template>
-  <nav class="space-y-1 px-2" aria-label="Основная навигация">
+  <nav class="flex flex-col gap-1 px-2" aria-label="Основная навигация">
     <SidebarItem
       v-for="item in sidebarItems"
       :key="item.to"
+      :class="{ 'mt-5': item.startsGroup }"
       :to="item.to"
       :icon="item.icon"
       :label="item.label"

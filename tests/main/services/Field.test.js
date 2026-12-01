@@ -1,7 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Field } from '../../../src/renderer/utils/Field.js'
-import { defaultPatterns, defaultPlaceholders } from '../../../src/shared/constants/searchItems.js'
+import { defaultPatterns, defaultPlaceholders, isDiskSearchQuery } from '../../../src/shared/constants/searchItems.js'
+
+test('disk-backed result mode accepts four or five digits followed by a single percent', () => {
+  for (const number of ['1234%', ' 12345% ']) {
+    assert.equal(isDiskSearchQuery({ number }), true)
+  }
+  for (const number of [null, '123%', '123456%', '1234?', '%1234', '1234%%', '1234567890']) {
+    assert.equal(isDiskSearchQuery({ number }), false)
+  }
+  assert.equal(isDiskSearchQuery({ inn: '1234%' }), false)
+})
 
 function field(type, value) {
   const result = new Field(type, '', defaultPatterns[type])

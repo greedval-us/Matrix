@@ -192,3 +192,43 @@ test('concurrent tabs preserve complete raw queries and deduplicate independentl
   await secondRun;
   assert.equal(listeners.size, 0);
 });
+
+test('resetting tabs cancels an active search and drops all source selections before late chunks', async () => {
+  let progress, finish, notifyStarted;
+  const started = new Promise(resolve => { notifyStarted = resolve; });
+  const cancelled = [];
+  const { tabs, search, id } = setup({
+    onProgress(listener) { progress = listener; return () => {}; },
+    run: () => new Promise(resolve => { finish = resolve; notifyStarted(); }),
+    cancel: tabId => cancelled.push(tabId),
+  });
+  const second = tabs.addTab();
+  const running = search.search(id);
+  await started;
+  search.setActiveBase('first-source', id);
+  search.setActiveBase('second-source', second);
+
+  tabs.resetTabs();
+  progress({ tabId: id, type: 'chunk', received: 1, items: [{ object_data: { source_name: 'late', fields: {} } }] });
+  finish({ cancelled: true });
+  await running;
+
+  assert.deepEqual(cancelled, [id]);
+  assert.deepEqual(Object.keys(search.activeBases), []);
+  assert.deepEqual(search.getResults(tabs.state.activeTabId), []);
+});
+
+test('appended records remain unique across streamed chunks and later appends', async () => {
+  let deliver;
+  const row = { object_data: { source_name: 'source', fields: { value: 'one' } } };
+  const { search, id } = setup({
+    onProgress(listener) { deliver = listener; return () => {}; },
+    async run(tabId) {
+      for (const received of [1, 2]) deliver({ tabId, type: 'chunk', received, items: [row] });
+      return { returned_hits: '2' };
+    },
+  });
+  await search.search(id);
+  search.appendResults(id, [row, { object_data: { source_name: 'source', fields: { value: 'two' } } }]);
+  assert.deepEqual(search.getResults(id).map(item => item.fields), [[['value', 'one']], [['value', 'two']]]);
+});

@@ -4,7 +4,7 @@ import { FileService } from '../../services/FileService.js';
 import { SearchService } from '../../services/SearchService.js';
 import { getFileApi, getFileDialogApi } from '../../infrastructure/desktopApi.js';
 import { DEFAULT_SEARCH_FIELD } from '../../../shared/constants/searchItems.js';
-import { EXPORT_FORMATS } from '../../services/export/exportFormats.js';
+import { EXPORT_FORMATS, exportSearchResults } from '../../services/export/exportFormats.js';
 import { parseBatchQueries } from '../../utils/searchQuery.js';
 import { createMonotonicIdGenerator } from '../../utils/monotonicId.js';
 import { runBatchSearch } from '../../services/search/batchSearchRunner.js';
@@ -27,7 +27,6 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
   let cancelled = false;
   let activeTabId = null;
   let activeReport = null;
-  let exporter;
   const addLog = (message) => logs.value.push(message);
   const setQuery = (value) => { queryText.value = value; };
   function toggleFormat(key) {
@@ -47,12 +46,6 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
     if (activeTabId) searchService.cancelSearch(activeTabId);
     activeReport?.cancel();
     addLog(mode.value === 'report' ? 'Останавливаем сбор и сохраняем найденное…' : 'Останавливаем поиск…');
-  }
-  async function prepareExport() {
-    if (!exporter) {
-      const { default: ExportManager } = await import('../../services/export/MenegerExport.js');
-      exporter = new ExportManager();
-    }
   }
   async function runSearch() {
     if (isRunning.value) return;
@@ -80,7 +73,7 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
       }
       await runBatchSearch({
         id: activeTabId, queries, field, formats: selectedFormats, folder, searchService, fileService,
-        prepareExport, exportResults: (results, format) => exporter.export(results, format),
+        exportResults: exportSearchResults,
         isCancelled: () => cancelled, onLog: addLog,
       });
     } catch (error) { addLog('Не удалось выполнить поиск: ' + error.message); }

@@ -1,4 +1,4 @@
-import { createPdfDocument } from './exportContent.js';
+import { createPdfDocument } from './pdfDocument.js';
 
 export default class PdfExportServiceFS {
   /**

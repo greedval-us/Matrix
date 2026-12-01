@@ -100,6 +100,20 @@ try {
   assert.match(status, /Повторить запрос/);
   assert.match(status, /Запрос не завершён/);
 
+  const limited = await renderComponent('/components/search/SearchResultsStatus.vue', {
+    hasSearched: true, received: 1000, recordCount: 990, meta: { returned_hits: '1000', total_hits: '1200', partial: false },
+  });
+  assert.match(limited, /Получено 1000 из 1200/);
+  assert.doesNotMatch(limited, /обновляет индекс/);
+
+  const log = await renderComponent('/components/packages/PackageSearchLog.vue', {
+    logs: Array.from({ length: 3000 }, (_, index) => 'Событие #' + (index + 1)),
+  });
+  assert.equal((log.match(/<li\b/g) || []).length, 100);
+  assert.match(log, /Событие #3000</);
+  assert.doesNotMatch(log, /Событие #1</);
+  assert.match(log, /Предыдущие события/);
+
   const suggestions = await renderComponent('/components/search/SearchSuggestions.vue', {
     suggestions: [{ fieldKey: 'number', fieldValue: '<123>', preload: { number: { key: 'number', value: '<123>' } } }],
     fieldLabel: () => 'Телефон',

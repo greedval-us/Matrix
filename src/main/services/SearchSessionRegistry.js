@@ -1,3 +1,5 @@
+import { onRendererDocumentEnd } from '../windowLifecycle.js';
+
 const closedSessionError = () => new Error("Клиент поиска закрыт");
 
 export async function withTemporaryClient(createClient, operation, dispose = (client) => client.dispose()) {
@@ -24,8 +26,9 @@ export class SearchSessionRegistry {
     let record = this.owners.get(owner.id);
     if (!record) {
       record = { owner, entries: new Map() };
-      record.onDestroyed = () => { void this.destroyOwner(owner).catch(this.onCleanupError); };
-      owner.once?.("destroyed", record.onDestroyed);
+      record.unsubscribe = onRendererDocumentEnd(owner, () => {
+        void this.destroyOwner(owner).catch(this.onCleanupError);
+      });
       this.owners.set(owner.id, record);
     }
     return record;
@@ -36,7 +39,7 @@ export class SearchSessionRegistry {
     entry.closed = true;
     if (entry.record.entries.get(entry.key) === entry) entry.record.entries.delete(entry.key);
     if (entry.record.entries.size === 0) {
-      entry.record.owner.removeListener?.("destroyed", entry.record.onDestroyed);
+      entry.record.unsubscribe();
       if (this.owners.get(entry.record.owner.id) === entry.record) this.owners.delete(entry.record.owner.id);
     }
     try { entry.disposal = Promise.resolve(entry.client.dispose()); }

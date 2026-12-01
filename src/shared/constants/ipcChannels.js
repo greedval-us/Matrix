@@ -7,7 +7,7 @@ export const IPC_CHANNELS = Object.freeze({
   file: Object.freeze({ read: "file:read", write: "file:write" }),
   records: Object.freeze({
     getCapabilities: "records:get-capabilities", list: "records:list", uploadFiles: "records:upload-files",
-    downloadFile: "records:download-file", removeFile: "records:remove-file",
+    readPage: "records:read-page", downloadFile: "records:download-file", removeFile: "records:remove-file",
     createRecord: "records:create", updateRecord: "records:update", deleteRecord: "records:delete",
   }),
   store: Object.freeze({

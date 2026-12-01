@@ -7,6 +7,7 @@ export { createSearchState } from '../utils/searchState.js';
 const nextTabId = createMonotonicIdGenerator();
 
 export const useTabStore = defineStore('tabs', () => {
+  const closeListeners = new Set();
   const state = ref({
     tabs: [],
     activeTabId: null,
@@ -27,11 +28,21 @@ export const useTabStore = defineStore('tabs', () => {
     if (state.value.tabs.length <= 1) return;
     const index = state.value.tabs.findIndex((tab) => tab.id === id);
     if (index === -1) return;
+    notifyBeforeClose(id);
     state.value.tabs.splice(index, 1);
     delete state.value.searchStates[id];
     if (state.value.activeTabId === id)
       state.value.activeTabId = state.value.tabs[Math.max(0, index - 1)].id;
     if (state.value.editingTabId === id) state.value.editingTabId = null;
+  }
+
+  function onBeforeTabClose(listener) {
+    closeListeners.add(listener);
+    return () => closeListeners.delete(listener);
+  }
+
+  function notifyBeforeClose(id) {
+    for (const listener of closeListeners) listener(id);
   }
 
   function setActive(id) {
@@ -65,6 +76,7 @@ export const useTabStore = defineStore('tabs', () => {
   }
 
   function resetTabs() {
+    for (const tab of state.value.tabs) notifyBeforeClose(tab.id);
     state.value = {
       tabs: [],
       activeTabId: null,
@@ -79,6 +91,7 @@ export const useTabStore = defineStore('tabs', () => {
     state,
     addTab,
     closeTab,
+    onBeforeTabClose,
     setActive,
     getSearchState,
     startEdit,

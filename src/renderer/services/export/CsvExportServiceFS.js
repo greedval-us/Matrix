@@ -1,4 +1,4 @@
-import { buildCsvContent } from './exportContent.js';
+import { buildCsvContent } from './textExportContent.js';
 
 export default class CsvExportServiceFS {
   /**

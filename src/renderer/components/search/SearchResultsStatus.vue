@@ -1,7 +1,9 @@
 <script setup>
 import { LoaderCircle, Database, AlertTriangle } from 'lucide-vue-next';
+import { computed } from 'vue';
 import { formatResultCount } from '../../constants/resultPresentation.js';
-defineProps({
+import { describeSearchCoverage, getSearchCoverage } from '../../utils/searchCoverage.js';
+const props = defineProps({
   hasSearched: Boolean,
   loading: Boolean,
   meta: { type: Object, default: null },
@@ -11,28 +13,32 @@ defineProps({
   largeResults: Boolean,
 });
 const emit = defineEmits(['retry']);
+const coverage = computed(() => getSearchCoverage(props.meta));
+const notice = computed(() => props.meta && !props.meta.cancelled && !props.loading
+  ? describeSearchCoverage(coverage.value) : '');
+const showReceived = computed(() => props.received && props.received !== props.recordCount && coverage.value.hitStatus !== 'limited');
 </script>
 
 <template>
     <div
       v-if="hasSearched"
-      class="search-result-status flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl px-5 py-4"
+      class="search-result-status flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl px-4 py-3"
       role="status"
     >
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
         <LoaderCircle
           aria-hidden="true"
           v-if="loading"
           class="h-4 w-4 animate-spin text-matrix-accent"
         /><Database aria-hidden="true" v-else class="h-4 w-4 text-matrix-accent" />
-        <div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-sm font-medium text-matrix-secondary">{{ largeResults ? 'Записей' : 'Уникальных записей' }}</span>
           <span class="text-xl font-semibold tabular-nums text-matrix-strong">{{
             formatResultCount(recordCount)
-          }}</span
-          ><span class="ml-2 text-sm text-matrix-muted">{{ largeResults ? 'записей' : 'уникальных записей' }}</span>
+          }}</span>
         </div>
       </div>
-      <span class="text-sm text-matrix-muted">{{
+      <span class="text-sm text-matrix-secondary">{{
         loading
           ? 'Получение данных…'
           : meta?.cancelled
@@ -41,25 +47,22 @@ const emit = defineEmits(['retry']);
               ? 'Запрос не завершён'
               : 'Запрос завершён'
       }}</span>
-      <span v-if="received" class="text-sm text-matrix-muted"
-        >Получено от сервера: {{ formatResultCount(received) }}</span
-      >
-      <span v-if="meta?.took_ms != null" class="ml-auto text-sm tabular-nums text-matrix-muted"
-        >{{ formatResultCount(meta.took_ms) }} мс</span
-      >
+      <div v-if="showReceived || meta?.took_ms != null"
+        class="flex w-full flex-wrap items-baseline gap-x-4 text-xs tabular-nums text-matrix-muted">
+        <span v-if="showReceived">Получено от сервера: {{ formatResultCount(received) }}</span>
+        <span v-if="meta?.took_ms != null">{{ formatResultCount(meta.took_ms) }} мс</span>
+      </div>
     </div>
     <div
-      v-if="meta?.partial"
+      v-if="notice"
       class="mx-warning flex items-start gap-3 px-4 py-3 text-sm leading-5"
       role="status"
     >
       <AlertTriangle aria-hidden="true" class="mt-0.5 h-4 w-4 shrink-0" />
       <div>
-        <strong>Частичная выдача</strong>
-        <p>
-          Сервер ещё обновляет индекс: готово {{ meta.indexed_shards }} из
-          {{ meta.total_shards }} частей. Поиск охватывает только готовые данные.
-        </p>
+        <strong>{{ coverage.reportedPartial || coverage.incompleteIndex || coverage.hitStatus === 'limited'
+          ? 'Частичная выдача' : 'Полнота выдачи' }}</strong>
+        <p>{{ notice }}</p>
       </div>
     </div>
     <div v-if="error" class="mx-alert space-y-3" role="alert">

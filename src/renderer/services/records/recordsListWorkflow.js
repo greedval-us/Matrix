@@ -6,27 +6,34 @@ export const getLastRecordsPage = (total, pageSize) => Math.max(1, Math.ceil(tot
 
 export function createRecordsListWorkflow({ state, service, isActive, isAvailable, setTimer, clearTimer }) {
   let requestVersion = 0;
-  let connectionVersion = 0;
   let searchTimer;
   function invalidate() { ++requestVersion; }
   function clearSearchTimer() { clearTimer(searchTimer); searchTimer = undefined; }
 
   async function load() {
     clearSearchTimer();
-    if (!isActive() || !isAvailable()) return false;
+    if (!isActive()) return false;
     const version = ++requestVersion;
     const request = { query: state.query.trim(), sort: state.sort ? { ...state.sort } : null, page: state.page, pageSize: state.pageSize };
     if (state.capabilities.columnFilters && Object.keys(state.filters).length) request.filters = { ...state.filters };
     state.loading = true;
+    state.connecting = !isAvailable();
     state.error = '';
     try {
-      const result = await service.list(request);
+      const { capabilities, page, error } = await service.readPage(request);
       if (!isActive() || version !== requestVersion) return false;
-      const lastPage = getLastRecordsPage(result.total, state.pageSize);
+      state.capabilities = capabilities;
+      if (!capabilities.columnFilters && Object.keys(state.filters).length) state.filters = {};
+      if (!isAvailable()) {
+        Object.assign(state, { rows: [], columns: [], total: 0 });
+        return false;
+      }
+      if (error) { state.error = error; return false; }
+      const lastPage = getLastRecordsPage(page.total, state.pageSize);
       if (state.page > lastPage) { state.page = lastPage; return await load(); }
-      Object.assign(state, result);
+      Object.assign(state, page);
       // A changed schema must not leave an invisible sort applied to subsequent requests.
-      if (state.sort && !result.columns.some(column => column.key === state.sort.key && column.sortable)) {
+      if (state.sort && !page.columns.some(column => column.key === state.sort.key && column.sortable)) {
         state.sort = null;
         return await load();
       }
@@ -35,25 +42,10 @@ export function createRecordsListWorkflow({ state, service, isActive, isAvailabl
       if (isActive() && version === requestVersion) state.error = recordsErrorMessage(error);
       return false;
     } finally {
-      if (isActive() && version === requestVersion) state.loading = false;
-    }
-  }
-
-  async function initialize() {
-    const version = ++connectionVersion;
-    state.connecting = true;
-    state.error = '';
-    try {
-      const capabilities = await service.getCapabilities();
-      if (!isActive() || version !== connectionVersion) return;
-      state.capabilities = capabilities;
-      if (!capabilities.columnFilters) state.filters = {};
-      if (isAvailable()) await load();
-      else { invalidate(); Object.assign(state, { rows: [], columns: [], total: 0, loading: false }); }
-    } catch (error) {
-      if (isActive() && version === connectionVersion) state.error = recordsErrorMessage(error);
-    } finally {
-      if (isActive() && version === connectionVersion) state.connecting = false;
+      if (isActive() && version === requestVersion) {
+        state.loading = false;
+        state.connecting = false;
+      }
     }
   }
 
@@ -62,7 +54,7 @@ export function createRecordsListWorkflow({ state, service, isActive, isAvailabl
     state.page = 1;
     invalidate();
     clearSearchTimer();
-    if (isActive() && isAvailable()) { state.loading = true; searchTimer = setTimer(load, RECORDS_SEARCH_DELAY_MS); }
+    if (isActive() && (isAvailable() || state.connecting)) { state.loading = true; searchTimer = setTimer(load, RECORDS_SEARCH_DELAY_MS); }
   }
   function setSort(key) {
     if (!state.columns.some(column => column.key === key && column.sortable)) return;
@@ -91,12 +83,9 @@ export function createRecordsListWorkflow({ state, service, isActive, isAvailabl
     state.page = 1;
     return load();
   }
-  const refresh = () => isAvailable() ? load() : initialize();
-
   function dispose() {
     invalidate();
-    ++connectionVersion;
     clearSearchTimer();
   }
-  return { initialize, refresh, setQuery, setFilters, setSort, setPage, setPageSize, load, invalidate, dispose };
+  return { initialize: load, refresh: load, setQuery, setFilters, setSort, setPage, setPageSize, load, invalidate, dispose };
 }

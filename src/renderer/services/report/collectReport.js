@@ -1,5 +1,6 @@
 import { DEFAULT_REPORT_LIMITS } from '../../../shared/constants/reportPolicy.js';
 import { extractReportIdentifiers, normalizeReportSeed, reportIdentifierKey } from '../../../shared/utils/reportIdentifiers.js';
+import { getSearchCoverage } from '../../utils/searchCoverage.js';
 
 const sourceKey = (value) => String(value || 'unknown');
 const addUnique = (values, value) => { if (!values.includes(value)) values.push(value); };
@@ -12,24 +13,15 @@ function normalizedLimits(overrides) {
   }));
 }
 
-function hitCount(value) {
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
-  if (typeof value === 'string' && /^\d+$/.test(value)) return BigInt(value);
-  return null;
-}
-
 function inspectCompleteness(meta, warn, queryId) {
   let partial = false;
   const issue = (message) => { partial = true; warn(`Запрос ${queryId}: ${message}`); };
-  const total = hitCount(meta.total_hits);
-  const returned = hitCount(meta.returned_hits);
-  if (total === null || returned === null) issue('сервер не подтвердил полноту выдачи.');
-  else if (total > returned) issue(`получено ${returned} из ${total} записей; API не поддерживает получение следующей страницы.`);
-  else if (total < returned) issue('сервер вернул несогласованные счётчики результатов.');
-  const indexed = hitCount(meta.indexed_shards);
-  const shards = hitCount(meta.total_shards);
-  if (meta.partial === true) issue('сервер сообщил о частичной выдаче.');
-  if (indexed !== null && shards !== null && indexed < shards)
+  const { hitStatus, returned, total, reportedPartial, incompleteIndex, indexed, shards } = getSearchCoverage(meta);
+  if (hitStatus === 'unknown') issue('сервер не подтвердил полноту выдачи.');
+  if (hitStatus === 'limited') issue(`получено ${returned} из ${total} записей; API не поддерживает получение следующей страницы.`);
+  if (hitStatus === 'inconsistent') issue('сервер вернул несогласованные счётчики результатов.');
+  if (reportedPartial) issue('сервер сообщил о частичной выдаче.');
+  if (incompleteIndex)
     issue(`в выдаче учтено частей индекса: ${indexed} из ${shards}.`);
   return partial;
 }

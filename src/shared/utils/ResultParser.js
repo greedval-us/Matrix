@@ -1,5 +1,9 @@
 export function visibleResultFields(fields = {}) {
-  return Object.entries(fields).filter(([key]) => String(key).toLowerCase() !== 'id')
+  const visible = []
+  for (const key of Object.keys(fields)) {
+    if (key.toLowerCase() !== 'id') visible.push([key, fields[key]])
+  }
+  return visible
 }
 
 export function createRecordFingerprint(fields = []) {

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
 import { usePackagesSearchStoreUI } from '../../../src/renderer/stores/uistore/packejesSearchStoreUI.js';
-import ExportManager from '../../../src/renderer/services/export/MenegerExport.js';
+import TxtExportServiceFS from '../../../src/renderer/services/export/TxtExportServiceFS.js';
 
 function setup({
   openFolder = async () => 'C:/exports',
   run,
+  responseMeta = { returned_hits: '1', partial: true },
   createClient = async () => ({}),
 } = {}) {
   let progress;
@@ -29,7 +30,7 @@ function setup({
             items: [{ object_data: { source_name: 'test', fields: { number: payload.number } } }],
             received: 1,
           });
-          return { returned_hits: '1', partial: true };
+          return responseMeta;
         }),
     },
     fileDialog: { openFolder },
@@ -52,6 +53,15 @@ test('batch search preserves repeated queries in separate files and labels parti
   assert.ok(writes.every((file) => file.content.includes('70000000000')));
   assert.ok(store.logs.some((log) => log.includes('выдача частичная')));
   assert.equal(store.isRunning, false);
+});
+
+test('batch export reports a server result limit independently of index progress', async () => {
+  const { store, writes } = setup({ responseMeta: { returned_hits: '1', total_hits: '12', partial: false } });
+  store.queryText = '70000000000';
+  await store.runSearch();
+  assert.equal(writes.length, 1);
+  assert.ok(store.logs.some(line => line.includes('Получено 1 из 12')));
+  assert.ok(store.logs.every(line => !line.includes('индекс')));
 });
 
 test('stopping during folder selection prevents creating a client and duplicate jobs', async () => {
@@ -100,15 +110,13 @@ test('a batch without export formats never asks for a folder', async () => {
 });
 
 test('stopping while export prepares content prevents writing that file', async (t) => {
-  const originalExport = ExportManager.prototype.export;
   let contentReady;
   let exportStarted;
   const started = new Promise((resolve) => { exportStarted = resolve; });
-  ExportManager.prototype.export = () => {
+  t.mock.method(TxtExportServiceFS.prototype, 'export', () => {
     exportStarted();
     return new Promise((resolve) => { contentReady = resolve; });
-  };
-  t.after(() => { ExportManager.prototype.export = originalExport; });
+  });
   const { store, writes } = setup();
   store.queryText = '70000000000';
   const running = store.runSearch();

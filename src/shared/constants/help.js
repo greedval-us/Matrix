@@ -1,81 +1,19 @@
+import { MIN_WILDCARD_LITERAL_LENGTH } from './searchItems.js';
+
 export const help = {
-  fio: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Формат ввода: только буквы, разделитель — пробел.</p><br/>
-      <p style="text-indent: 1.5em;">Допустим ввод фамилии, имени, отчества по отдельности или в любой комбинации.</p><br/>
-      <p style="text-indent: 1.5em;" class="text-yellow-400">⚠️ Чем меньше данных — тем дольше будет поиск.</p>
-    </div>
-  `,
-  date_of_birth: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Формат ввода: числовой, через точку.</p><br/>
-      <p style="text-indent: 1.5em;">Пример: <code>31.12.1990</code></p>
-    </div>
-  `,
-  number: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Формат ввода: только цифры, без пробелов и символов.</p><br/>
-      <p style="text-indent: 1.5em;">Для телефонов используйте международный формат <strong>без</strong> знака <code>+</code>.</p>
-    </div>
-  `,
-  mail: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Буквенно-цифровой формат с допустимыми спецсимволами.</p><br/>
-      <p style="text-indent: 1.5em;">Для неполного совпадения используйте маски <code>%</code> и <code>?</code>.</p>
-    </div>
-  `,
-  passport: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Формат ввода: только цифры, серия и номер без разделителей.</p><br/>
-      <p style="text-indent: 1.5em;">Пример: <code>1234567890</code></p>
-    </div>
-  `,
-  inn: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Формат: только цифры, без пробелов и знаков.</p><br/>
-      <p style="text-indent: 1.5em;">РФ Юр.лица — 10 цифр, РФ Физ.лица — 12 цифр.</p>
-      <p style="text-indent: 1.5em;">Беларусь (УНП) — 9 цифр. Украина (РНУКПН) — 10 цифр.</p>
-      <p style="text-indent: 1.5em;">Казахстан (ИНН, БИН) — по 12 цифр.</p>
-    </div>
-  `,
-  snils: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Формат: 11 цифр, без пробелов и разделителей.</p>
-    </div>
-  `,
-  telegram: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Числовой идентификатор Telegram, без префикса <code>id</code> и без пробелов.</p>
-    </div>
-  `,
-  vk: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Числовой идентификатор VK, без префикса <code>id</code> и без пробелов.</p>
-    </div>
-  `,
-  facebook: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Числовой идентификатор Facebook, без префикса <code>id</code> и без пробелов.</p>
-    </div>
-  `,
-  grz: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Формат: буквенно-числовой, без пробелов и региона.</p><br/>
-      <p style="text-indent: 1.5em;">Пример: <code>A123BC</code></p>
-      <p style="text-indent: 1.5em;">Разрешены только латинские буквы, визуально схожие с русскими: А, В, Е, К, М, Н, О, Р, С, Т, У, Х.</p>
-    </div>
-  `,
-  vin: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">Формат: 17 символов, без пробелов и разделителей.</p><br/>
-      <p style="text-indent: 1.5em;">Допустимы латинские буквы A–Z (кроме I, O, Q) и цифры.</p>
-    </div>
-  `,
-  wildcards: `
-    <div class="text-sm text-neutral-100">
-      <p style="text-indent: 1.5em;">В запросах поддерживаются подстановочные символы:</p><br/>
-      <p style="text-indent: 1.5em;"><code>?</code> — один любой символ (обязательный).</p><br/>
-      <p style="text-indent: 1.5em;"><code>%</code> — любой символ или отсутствие (опциональный).</p>
-    </div>
-  `
-}
+  fio: 'Введите фамилию, имя или отчество в любом сочетании. Разделяйте слова пробелом.',
+  date_of_birth: 'Введите день, месяц и год через точку, например 31.12.1990.',
+  number: 'Введите номер с кодом страны. Используйте от 8 до 15 цифр без пробелов, скобок и знака +.',
+  mail: 'Введите адрес электронной почты, например name@example.com.',
+  passport: 'Введите серию и номер паспорта подряд, всего 10 цифр.',
+  inn: 'Россия — 10 цифр для организации или 12 для физлица. Беларусь — 9, Украина — 10, Казахстан — 12.',
+  snils: 'Введите 11 цифр без пробелов и дефисов.',
+  telegram: 'Введите числовой ID Telegram без префикса id.',
+  vk: 'Введите числовой ID VK без префикса id.',
+  facebook: 'Введите ID Facebook. Допустимы латинские буквы, цифры и точка.',
+  imei: 'Введите 15 цифр IMEI.',
+  imsi: 'Введите 14 или 15 цифр IMSI.',
+  grz: 'Введите номер без пробелов и региона, например А123ВС или 1234АВ.',
+  vin: 'Введите 17 цифр и латинских букв. Буквы I, O и Q в VIN не используются.',
+  wildcards: `Для поиска по части значения оставьте минимум ${MIN_WILDCARD_LITERAL_LENGTH} обычных символа. ? заменяет один символ, % — любое количество.`,
+};

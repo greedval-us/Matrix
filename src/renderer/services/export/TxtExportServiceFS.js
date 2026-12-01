@@ -1,4 +1,4 @@
-import { buildTxtContent } from './exportContent.js';
+import { buildTxtContent } from './textExportContent.js';
 
 export default class TxtExportServiceFS {
   /**

@@ -265,7 +265,6 @@ test('closing a tab cancels its report and ignores late progress and completion'
   const { tabs, search, id } = setup();
   tabs.addTab();
   const running = search.collectReport(id);
-  search.clearTab(id);
   tabs.closeTab(id);
   options.onProgress({ type: 'query-completed', stats: { records: 100 } });
   resolveReport(fixtureReport());

@@ -3,14 +3,22 @@ import { useTemplateRef, watch } from 'vue';
 import { ArrowDown, ArrowUp, Database } from 'lucide-vue-next';
 import { CATALOG_COLUMNS as columns, SORT_ASCENDING } from '../../utils/catalog.js';
 import { SOURCE_AVAILABLE_TRUST, formatResultCount } from '../../constants/resultPresentation.js';
-const props = defineProps({ rows: { type: Array, required: true }, loading: { type: Boolean, default: false }, error: { type: String, default: null }, sortKey: { type: String, default: null }, sortDirection: { type: String, required: true } });
+const props = defineProps({
+  rows: { type: Array, required: true },
+  loading: { type: Boolean, default: false },
+  error: { type: String, default: null },
+  filtered: { type: Boolean, default: false },
+  sortKey: { type: String, default: null },
+  sortDirection: { type: String, required: true },
+});
 const emit = defineEmits(['sort']);
 const viewport = useTemplateRef('viewport');
 watch(() => props.rows, () => { if (viewport.value) viewport.value.scrollTop = 0; }, { flush: 'post' });
 </script>
 
 <template>
-  <div ref="viewport" class="mx-panel catalog-table-viewport min-h-[240px] flex-1 overflow-auto">
+  <div ref="viewport" class="catalog-table-viewport min-h-0 overflow-auto focus-visible:-outline-offset-2"
+    tabindex="0" role="region" aria-label="Таблица источников" :aria-busy="loading">
     <table class="w-full min-w-[800px] text-left text-sm">
       <thead class="sticky top-0 z-10 bg-matrix-raised text-matrix-muted">
         <tr>
@@ -46,39 +54,35 @@ watch(() => props.rows, () => { if (viewport.value) viewport.value.scrollTop = 0
           :key="row.name_table"
           class="hover:bg-matrix-raised/50"
         >
-          <td class="max-w-[230px] break-words px-4 py-4 font-medium text-matrix-text">
+          <td class="max-w-[230px] break-words px-4 py-3 font-medium text-matrix-text">
             {{ row.name }}
           </td>
           <td
-            class="max-w-[350px] whitespace-pre-wrap break-words px-4 py-4 leading-6 text-matrix-muted"
+            class="max-w-[350px] whitespace-pre-wrap break-words px-4 py-3 leading-6 text-matrix-muted"
           >
             {{ row.info }}
           </td>
-          <td class="whitespace-nowrap px-4 py-4 text-matrix-muted">
+          <td class="whitespace-nowrap px-4 py-3 text-matrix-muted">
             {{ row.relevance_date || 'Не указана' }}
           </td>
-          <td class="px-4 py-4 text-matrix-muted">{{ row.type || 'Не указан' }}</td>
-          <td class="px-4 py-4 tabular-nums text-matrix-secondary">
+          <td class="px-4 py-3 text-matrix-muted">{{ row.type || 'Не указан' }}</td>
+          <td class="px-4 py-3 tabular-nums text-matrix-secondary">
             {{ formatResultCount(row.count) }}
           </td>
-          <td class="px-4 py-4">
-            <span
-              class="mx-badge"
-              :class="
-                row.trust === SOURCE_AVAILABLE_TRUST
-                  ? '!border-matrix-accent/20 !text-matrix-accent'
-                  : '!text-matrix-muted'
-              "
-              >{{ row.trust === SOURCE_AVAILABLE_TRUST ? 'Подтверждена' : 'Не подтверждена' }}</span
-            >
+          <td class="px-4 py-3">
+            <span class="inline-flex items-center gap-2 whitespace-nowrap text-xs text-matrix-secondary">
+              <span aria-hidden="true" class="h-2 w-2 rounded-full border border-current"
+                :class="row.trust === SOURCE_AVAILABLE_TRUST ? 'border-matrix-accent bg-matrix-accent' : 'text-matrix-muted'" />
+              {{ row.trust === SOURCE_AVAILABLE_TRUST ? 'Подтверждена' : 'Не подтверждена' }}
+            </span>
           </td>
         </tr>
       </tbody>
     </table>
     <div v-if="loading" role="status" class="mx-empty">Загружаем каталог…</div>
-    <div v-else-if="!rows.length && !error" class="mx-empty">
-      <Database aria-hidden="true" class="mx-auto mb-3 h-6 w-6 text-matrix-muted" />Нет источников
-      для выбранного фильтра.
+    <div v-else-if="!rows.length && !error" class="mx-empty" role="status">
+      <Database aria-hidden="true" class="mx-auto mb-3 h-6 w-6 text-matrix-muted" />
+      {{ filtered ? 'Нет источников выбранного типа.' : 'В каталоге пока нет источников.' }}
     </div>
   </div>
 </template>

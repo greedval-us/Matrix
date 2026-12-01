@@ -2,6 +2,48 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
 import { useDatabaseStore } from '../../../src/renderer/stores/uistore/databaseStoreUI.js';
+import { useConnectionSettings } from '../../../src/renderer/composables/useConnectionSettings.js';
+
+test('saving connection settings invalidates cached sources and ignores outstanding replies from the old server', async () => {
+  const requests = [];
+  globalThis.window = { searchAPI: {
+    getConfig: async () => ({ endpoint: 'server-a' }),
+    setConfig: async draft => draft,
+    listDatabases() {
+      const pending = Promise.withResolvers();
+      requests.push(pending);
+      return pending.promise;
+    },
+  } };
+  setActivePinia(createPinia());
+  const catalog = useDatabaseStore();
+  const settings = useConnectionSettings();
+  await settings.loadConfig();
+  const first = catalog.fetchAll();
+  requests[0].resolve([{ name_table: 'source-a' }]);
+  await first;
+  catalog.setFilter('A');
+  const oldRefresh = catalog.fetchAll();
+  const oldFailure = catalog.fetchAll();
+  settings.config.value.endpoint = 'server-b';
+  await settings.saveConfig();
+  assert.deepEqual(catalog.state.rows, []);
+  assert.equal(catalog.state.loading, false);
+
+  const current = catalog.fetchAll();
+  requests[1].resolve([{ name_table: 'stale' }]);
+  requests[2].reject(new Error('old server offline'));
+  await Promise.all([oldRefresh, oldFailure]);
+  assert.deepEqual(catalog.state.rows, []);
+  assert.equal(catalog.state.error, null);
+  assert.equal(catalog.state.loading, true);
+  requests[3].resolve([{ name_table: 'source-b' }]);
+  await current;
+  assert.deepEqual(catalog.pagedRows.map(row => row.name_table), ['source-b']);
+  window.searchAPI.setConfig = async () => { throw new Error('save failed'); };
+  await settings.saveConfig();
+  assert.deepEqual(catalog.pagedRows.map(row => row.name_table), ['source-b']);
+});
 
 test('catalog filters unknown types and sorts counts numerically without reordering stored rows', async () => {
   globalThis.window = { searchAPI: { listDatabases: async () => [

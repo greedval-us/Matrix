@@ -9,6 +9,8 @@ export class UnavailableRecordsRepository {
     return { ...UNAVAILABLE_RECORDS_CAPABILITIES };
   }
 
+  readPage() { return { capabilities: this.getCapabilities(), page: null }; }
+
   list() { throw new Error(RECORDS_UNAVAILABLE_MESSAGE); }
   createRecord() { throw new Error(RECORDS_UNAVAILABLE_MESSAGE); }
   updateRecord() { throw new Error(RECORDS_UNAVAILABLE_MESSAGE); }
