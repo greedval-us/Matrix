@@ -36,7 +36,7 @@ function repeatSearch(entry) {
       <History aria-hidden="true" class="h-5 w-5 shrink-0" />
       <p>Здесь появятся ваши запросы.</p>
     </div>
-    <ul v-else class="max-h-64 divide-y divide-matrix-border overflow-y-auto p-1.5">
+    <ul v-else class="relative max-h-64 divide-y divide-matrix-border overflow-y-auto p-1.5">
       <li v-for="entry in historyStore.state.history" :key="entry.id">
         <button
           class="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-matrix-raised"
