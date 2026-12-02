@@ -1,6 +1,7 @@
 import { DEFAULT_REPORT_LIMITS } from '../../../shared/constants/reportPolicy.js';
 import { extractReportIdentifiers, normalizeReportSeed, reportIdentifierKey } from '../../../shared/utils/reportIdentifiers.js';
 import { getSearchCoverage } from '../../utils/searchCoverage.js';
+import { createReportGraph } from './reportGraph.js';
 
 const sourceKey = (value) => String(value || 'unknown');
 const addUnique = (values, value) => { if (!values.includes(value)) values.push(value); };
@@ -31,6 +32,7 @@ export async function collectReport({ seedQuery, search, isCancelled = () => fal
   if (typeof search !== 'function') throw new TypeError('Не задана функция поиска для сбора отчёта.');
   const policy = normalizedLimits(limits);
   const seed = normalizeReportSeed(seedQuery);
+  const graph = createReportGraph(seed.query);
   const report = {
     seedQuery: seed.query, createdAt: new Date().toISOString(), queries: [], records: [],
     identifiers: [], sources: [], aggregates: [], stats: {}, warnings: [], complete: true, cancelled: false,
@@ -50,7 +52,8 @@ export async function collectReport({ seedQuery, search, isCancelled = () => fal
   const stats = () => ({ queries: report.queries.length, records: records.size, duplicates,
     aggregates: aggregates.size, aggregateDuplicates,
     sources: sources.size, identifiers: identifiers.size, pendingQueries: queue.length - cursor });
-  const progress = (type, query) => onProgress({ type, ...(query ? { query } : {}), stats: stats(), warnings: [...warnings] });
+  const progress = (type, query) => onProgress({ type, ...(query ? { query } : {}),
+    stats: stats(), warnings: [...warnings], graph: graph.getSnapshot() });
 
   function ensureSource(id) {
     if (!sources.has(id)) sources.set(id, { id, name: id, info: '' });
@@ -69,7 +72,8 @@ export async function collectReport({ seedQuery, search, isCancelled = () => fal
   }
 
   function appendRecord(data, queryId) {
-    const source = sourceKey(data.source_name);
+    const sourceId = String(data.source_name ?? '');
+    const source = sourceKey(sourceId);
     ensureSource(source);
     const rawFields = Object.entries(data.fields || {}).map(([key, value]) => [key, String(value ?? '')]);
     const technicalIds = rawFields.filter(([key]) => key.toLowerCase() === 'id').map(([, value]) => value);
@@ -83,6 +87,7 @@ export async function collectReport({ seedQuery, search, isCancelled = () => fal
       record = { id: `record-${records.size + 1}`, fields, sources: [], queryIds: [], sourceRecordIds: [] };
       records.set(fingerprint, record);
     } else duplicates += 1;
+    graph.addRecord(record, sourceId.trim() ? sourceId : null);
     addUnique(record.sources, source);
     addUnique(record.queryIds, queryId);
     for (const id of technicalIds) {
@@ -120,6 +125,7 @@ export async function collectReport({ seedQuery, search, isCancelled = () => fal
         const { name_table, name, info, ...metadata } = item.object_data_base;
         const id = sourceKey(name_table);
         Object.assign(ensureSource(id), metadata, { id, name: name || id, info: info || '' });
+        if (String(name_table ?? '').trim()) graph.setSourceName(id, name || id);
       } else if (item.object_add_search) {
         for (const field of item.object_add_search.item || []) {
           for (const identifier of extractReportIdentifiers(field.key, field.value)) addIdentifier(identifier);
@@ -173,6 +179,7 @@ export async function collectReport({ seedQuery, search, isCancelled = () => fal
   report.identifiers = [...identifiers.values()];
   report.sources = [...sources.values()];
   report.aggregates = [...aggregates.values()];
+  report.graph = graph.getSnapshot();
   report.stats = stats();
   report.warnings = [...warnings];
   progress('finished');

@@ -375,13 +375,13 @@ async function runReportFixture(event, tabId, query) {
     { object_data: { source_name: 'report-document', fields: { id: 'document-1', snils: query.snils, registration: 'Условная регистрация', unknown_field: 'Дополнительное значение' } } },
   ];
   else throw new Error('Unexpected report fixture query: ' + JSON.stringify(query));
-  event.sender.send(channels.search.progress, { tabId, type: 'chunk', items, received: items.length });
-  await pause(30);
   let cancelled = false;
-  if (reportFixture.mode === 'slow') await new Promise(resolve => {
-    const timer = setTimeout(() => { reportFixture.pending.delete(tabId); resolve(); }, 1800);
+  const completion = reportFixture.mode === 'slow' ? new Promise(resolve => {
+    const timer = setTimeout(() => { reportFixture.pending.delete(tabId); resolve(); }, WAIT_TIMEOUT_MS * 2);
     reportFixture.pending.set(tabId, () => { clearTimeout(timer); cancelled = true; reportFixture.pending.delete(tabId); resolve(); });
-  });
+  }) : pause(30);
+  event.sender.send(channels.search.progress, { tabId, type: 'chunk', items, received: items.length });
+  await completion;
   const returned = items.filter(item => item.object_data).length;
   const partial = reportFixture.mode === 'partial' && Boolean(query.snils);
   return { ...fixtureStatus, returned_hits: returned, total_hits: returned + (partial ? 10 : 0), partial, cancelled };
@@ -1099,6 +1099,28 @@ async function runRecordsCrudChecks() {
   assert.deepEqual(rendererErrors, []);
 }
 
+function readPhonePassportEdges(phoneSelector, passportSelector) {
+  const phoneId = document.querySelector(phoneSelector)?.dataset.nodeId;
+  const passportId = document.querySelector(passportSelector)?.dataset.nodeId;
+  if (!phoneId || !passportId) return [];
+  return [...document.querySelectorAll('.report-graph-edge-group')].filter(({ dataset: { from, to } }) =>
+    (from === phoneId && to === passportId) || (from === passportId && to === phoneId),
+  ).map(edge => ({
+    pathCount: edge.querySelectorAll('.report-graph-edge').length,
+    sourceCount: Number(edge.dataset.sourceCount),
+    title: edge.querySelector('.report-graph-edge title')?.textContent ?? '',
+  }));
+}
+
+function assertSharedPhonePassportEdge(edges) {
+  assert.equal(edges.length, 1, 'The phone and passport must share one edge');
+  const [edge] = edges;
+  assert.equal(edge.pathCount, 1, 'The shared edge must draw a single line');
+  assert.equal(edge.sourceCount, 2, 'The shared edge must retain both databases');
+  assert.match(edge.title, /Тестовые контакты/);
+  assert.match(edge.title, /Тестовый архив/);
+}
+
 async function runReportChecks() {
   progress('report-checks');
   window.setContentSize(VIEWPORT.width, VIEWPORT.height);
@@ -1117,7 +1139,62 @@ async function runReportChecks() {
   assert.ok(await evaluate(() => document.querySelector('.report-summary').textContent.includes('12345678901')));
   assert.ok(await evaluate(() => document.querySelector('.report-panel').textContent.includes('Сводок сервера')));
   checks.push('Report: phone to passport to SNILS across sources, unique records with provenance, ordinary results preserved');
+  const phoneNode = '.report-graph-node[aria-label*="Номер телефона"][aria-label*="79000000000"]';
+  const passportNode = '.report-graph-node[aria-label*="Паспорт"][aria-label*="1234567890"]';
+  await waitFor((phone, passport) => Boolean(document.querySelector(phone) && document.querySelector(passport)), phoneNode, passportNode);
+  assertSharedPhonePassportEdge(await evaluate(readPhonePassportEdges, phoneNode, passportNode));
+  const unselectedGraph = await evaluate(() => {
+    const visibleLabels = selector => [...document.querySelectorAll(selector)].filter(label => {
+      const style = getComputedStyle(label);
+      return style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0' &&
+        label.getBoundingClientRect().width > 0 && label.textContent.trim();
+    }).map(label => label.textContent.trim());
+    const edgeLabels = visibleLabels('.report-graph-edge-label');
+    return {
+      selected: Boolean(document.querySelector('.report-graph-selection')),
+      edgeCount: document.querySelectorAll('.report-graph-edge').length,
+      edgeLabels,
+      nodeLabels: visibleLabels('.report-graph-node-label'),
+      sourceNames: [document.querySelector('.report-graph-legend')?.innerText ?? '', ...edgeLabels].join(' '),
+    };
+  });
+  assert.equal(unselectedGraph.selected, false);
+  assert.equal(unselectedGraph.edgeCount, 8, 'One line per related pair or self-loop');
+  assert.equal(unselectedGraph.edgeLabels.length, 8, 'All edges show a visible label without selection');
+  for (const value of ['79000000000', '1234567890', '12345678901', '14.06.1992', 'Пример Алексей']) {
+    assert.ok(unselectedGraph.nodeLabels.some(label => label.includes(value)), `Node label visible before selection: ${value}`);
+  }
+  for (const source of ['Тестовые контакты', 'Тестовый архив', 'Тестовые документы']) {
+    assert.ok(unselectedGraph.sourceNames.includes(source), `Database name visible before selection: ${source}`);
+  }
+  checks.push('Report graph: one labeled edge per pair, full database names and all node values visible without selection');
   await capture('search-report-light');
+  const scaleBeforeWheel = await evaluate(() => {
+    const viewport = document.querySelector('.report-graph-viewport');
+    const scale = viewport.querySelector('.report-graph-world').getScreenCTM().a;
+    const bounds = viewport.getBoundingClientRect();
+    viewport.dispatchEvent(new WheelEvent('wheel', {
+      deltaY: -150, clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2,
+      bubbles: true, cancelable: true,
+    }));
+    return scale;
+  });
+  await waitFor(scale => document.querySelector('.report-graph-world').getScreenCTM().a > scale, scaleBeforeWheel);
+  await click('.report-graph-fit');
+  checks.push('Report graph: a wheel gesture increases the rendered graph scale');
+  await evaluate(() => document.querySelector('.report-graph').scrollIntoView({ block: 'center' }));
+  await capture('search-report-graph-light');
+  await evaluate(selector => {
+    const node = document.querySelector(selector);
+    node.focus();
+    node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  }, phoneNode);
+  await waitFor(selector => {
+    const selection = document.querySelector('.report-graph-selection')?.textContent ?? '';
+    return document.querySelector(selector)?.getAttribute('aria-pressed') === 'true' &&
+      selection.includes('Тестовые контакты') && selection.includes('Тестовый архив');
+  }, phoneNode);
+  checks.push('Report graph: keyboard selection still shows both databases for the related value');
 
   const reportQuery = await evaluate(() => document.querySelector('.search-value-input').value);
   const reportRequestsBeforeOrdinary = reportFixture.requests.length;
@@ -1172,13 +1249,18 @@ async function runReportChecks() {
   reportFixture.mode = 'slow';
   const beforeCancel = reportFixture.requests.length;
   await click('.report-start-action');
-  await waitFor(() => document.querySelector('.report-cancel-action') &&
-    [...document.querySelectorAll('.report-statistics dd')][1]?.textContent === '1');
+  await waitFor(passport => document.querySelector('.report-cancel-action') &&
+    [...document.querySelectorAll('.report-statistics dd')][1]?.textContent === '1' &&
+    Boolean(document.querySelector(passport)), passportNode);
+  const streamedEdges = await evaluate(readPhonePassportEdges, phoneNode, passportNode);
+  assertSharedPhonePassportEdge(streamedEdges);
   await click('.report-cancel-action');
   await waitFor(() => document.querySelector('.report-panel h3')?.textContent === 'Сбор отчёта остановлен');
+  assert.deepEqual(await evaluate(readPhonePassportEdges, phoneNode, passportNode), streamedEdges,
+    'Stopping a report must preserve the graph already shown during collection');
   assert.equal(reportFixture.requests.length, beforeCancel + 1, 'Cancellation must prevent the next identifier request');
   assert.equal(sessions.size, 0);
-  checks.push('Report: stopping preserves received data and prevents further linked searches');
+  checks.push('Report: the graph updates during collection, and stopping preserves the received graph and prevents further linked searches');
   reportFixture.mode = 'complete';
 
   await navigate('/package-search');

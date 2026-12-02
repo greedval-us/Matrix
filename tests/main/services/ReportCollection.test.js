@@ -65,6 +65,67 @@ test('late source metadata updates source details without losing earlier records
   assert.deepEqual(report.records[0].sources, ['archive']);
 });
 
+test('report graph streams source-backed connections and keeps them after cancellation', async () => {
+  const unrelated = '71111111111';
+  const archivedName = 'Иванов Иван';
+  let cancelled = false;
+  const snapshots = [];
+  const report = await collectReport({
+    seedQuery: { phone: '+7 (000) 000-00-00' },
+    isCancelled: () => cancelled,
+    onProgress: (event) => snapshots.push(event.graph),
+    search: async (_query, { onChunk }) => {
+      onChunk([row('first', { number: PHONE, passport: PASSPORT }),
+        row('first', { number: unrelated }),
+        row('first', { passport_number: PASSPORT, phone: PHONE })]);
+      onChunk([row('second', { passport: PASSPORT, fio: archivedName, number: PHONE }),
+        row('second', { number: unrelated }),
+        row('', { snils: SNILS, number: PHONE }),
+        { object_data_base: { name_table: 'first', name: 'Первый архив' } },
+        { object_grouped: { key: 'number', item: [{ value: '72222222222', count: 2 }] } },
+        { object_add_search: { item: [{ key: 'mail', value: 'suggestion@example.test' }] } }]);
+      cancelled = true;
+      onChunk([row('late', { number: '73333333333' })]);
+      return { meta: { cancelled: true } };
+    },
+  });
+  assert.ok(snapshots[0], 'the graph is available when collection starts');
+  assert.deepEqual(snapshots[0].nodes.map(({ value, seed }) => [value, seed]), [[PHONE, true]]);
+  assert.equal(snapshots[0].edges.length, 0);
+  assert.ok(snapshots.slice(1, -1).some((graph) => graph.edges.length > 0), 'results are visible before completion');
+  assert.equal(snapshots.at(-1), report.graph);
+  assert.equal(report.cancelled, true);
+  assert.deepEqual(report.graph.sources, [{ id: 'first', name: 'Первый архив' }, { id: 'second', name: 'second' }]);
+  const ids = new Map(report.graph.nodes.map(({ value, id }) => [id, value]));
+  assert.deepEqual(new Set(ids.values()), new Set([PHONE, PASSPORT, unrelated, archivedName, SNILS]));
+  const connections = (graph) => graph.edges.map(({ from, to, sourceIds }) => [[ids.get(from), ids.get(to)].sort(), sourceIds]);
+  assert.deepEqual(connections(report.graph), [
+    [[PASSPORT, PHONE], ['first', 'second']],
+    [[unrelated, unrelated], ['first', 'second']],
+    [[PHONE, archivedName], ['second']],
+    [[PASSPORT, archivedName], ['second']],
+  ]);
+  assert.deepEqual(connections(snapshots.find(({ edges }) => edges.length > 0)), [
+    [[PASSPORT, PHONE], ['first']],
+    [[unrelated, unrelated], ['first']],
+  ], 'later sources do not mutate earlier progress snapshots');
+});
+
+test('a record with many searchable values retains every database association with bounded edges', async () => {
+  const numbers = Array.from({ length: 100 }, (_, index) => String(Number(PHONE) + index));
+  const report = await collectReport({ seedQuery: { number: PHONE }, limits: { maxQueries: 1 },
+    search: async (_query, { onChunk }) => {
+      onChunk([row('archive', { number: numbers.join('; ') })]);
+      return metadata(1);
+    },
+  });
+  assert.equal(report.graph.compact, true);
+  assert.equal(report.graph.nodes.length, numbers.length);
+  assert.equal(report.graph.edges.length, numbers.length - 1);
+  assert.ok(report.graph.edges.every(({ sourceIds }) => sourceIds?.length === 1 && sourceIds[0] === 'archive'));
+  assert.equal(new Set(report.graph.edges.flatMap(({ from, to }) => [from, to])).size, numbers.length);
+});
+
 test('records with the same phone and different facts remain distinct; technical-only rows keep ids', async () => {
   const report = await collectReport({ seedQuery: { number: PHONE }, search: async (_query, { onChunk }) => {
     onChunk([row('one', { number: PHONE, address: 'A' }), row('one', { number: PHONE, address: 'B' }),

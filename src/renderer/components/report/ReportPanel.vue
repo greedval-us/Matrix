@@ -2,11 +2,13 @@
 import { computed } from 'vue';
 import { FileText, LoaderCircle, Square, Download, AlertCircle, CheckCircle2 } from 'lucide-vue-next';
 import { key as fieldLabels } from '../../../shared/constants/translateKey.js';
+import ReportGraph from './ReportGraph.vue';
 import ReportSummary from './ReportSummary.vue';
 
 const props = defineProps({ state: { type: Object, required: true } });
 const emit = defineEmits(['cancel', 'save']);
 const report = computed(() => props.state.report);
+const graph = computed(() => report.value?.graph || props.state.progress?.graph);
 const stats = computed(() => report.value?.stats || props.state.progress?.stats || {});
 const aggregateCount = computed(() => stats.value.aggregates || report.value?.aggregates?.length || 0);
 const warnings = computed(() => [...new Set(report.value?.warnings || props.state.progress?.warnings || [])]);
@@ -67,6 +69,7 @@ const number = (value) => new Intl.NumberFormat('ru-RU').format(Number(value) ||
         <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
       </ul>
     </div>
+    <ReportGraph v-if="graph?.nodes.length" :graph="graph" />
     <ReportSummary v-if="report" :report="report" />
   </section>
 </template>

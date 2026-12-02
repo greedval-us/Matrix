@@ -192,6 +192,20 @@ try {
   assert.match(collectingReport, /Остановить сбор/);
   assert.match(collectingReport, /&lt;current document&gt;/);
   assert.doesNotMatch(collectingReport, /Сохранить DOCX/);
+  const reportGraph = await renderComponent('/components/report/ReportGraph.vue', {
+    graph: {
+      nodes: Array.from({ length: 20 }, (_, index) => ({
+        id: index + 1, field: 'number', value: String(70000000100 + index), seed: index === 0,
+      })),
+      edges: [{ from: 1, to: 2, sourceIds: ['archive', 'contacts'] }],
+      sources: [{ id: 'archive', name: 'Архив контактных данных за несколько лет' }, { id: 'contacts', name: 'Контакты' }],
+    },
+  });
+  assert.equal(reportGraph.match(/class="report-graph-node-label"/g)?.length, 20);
+  assert.equal(reportGraph.match(/class="report-graph-edge"/g)?.length, 1);
+  assert.match(reportGraph, /data-source-count="2"/);
+  assert.match(reportGraph, /class="report-graph-legend"[\s\S]*Архив контактных данных за несколько лет/);
+  assert.doesNotMatch(reportGraph, /class="report-graph-selection"/);
   const aggregateReport = await renderComponent('/components/report/ReportPanel.vue', {
     state: { loading: false, report: { ...reportData, records: [], identifiers: [],
       aggregates: [{ id: 'aggregate-1', key: 'region', items: [{ value: '<city>', count: 3 }] }],

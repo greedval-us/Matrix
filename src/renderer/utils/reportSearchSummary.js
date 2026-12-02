@@ -43,6 +43,12 @@ function searchValues(field, rawValue) {
   });
 }
 
+export function getReportSearchValues(key, rawValue) {
+  if (typeof key !== 'string') return [];
+  const field = fieldAliases.get(aliasKey(key));
+  return field ? searchValues(field, rawValue).map((value) => ({ field, value })) : [];
+}
+
 /** Found searchable values only; requesting a seed alone is not evidence. */
 export function buildReportSearchSummary(report = {}) {
   const groups = new Map();
@@ -50,16 +56,11 @@ export function buildReportSearchSummary(report = {}) {
   const valueKey = (field, value) => JSON.stringify([field, value]);
 
   for (const [key, rawValue] of Object.entries(report?.seedQuery || {})) {
-    const field = fieldAliases.get(aliasKey(key));
-    if (!field) continue;
-    for (const value of searchValues(field, rawValue)) seedKeys.add(valueKey(field, value));
+    for (const { field, value } of getReportSearchValues(key, rawValue)) seedKeys.add(valueKey(field, value));
   }
 
   function append(key, rawValue, skipSeed = false) {
-    if (typeof key !== 'string') return;
-    const field = fieldAliases.get(aliasKey(key));
-    if (!field) return;
-    for (const value of searchValues(field, rawValue)) {
+    for (const { field, value } of getReportSearchValues(key, rawValue)) {
       if (skipSeed && seedKeys.has(valueKey(field, value))) continue;
       if (!groups.has(field)) groups.set(field, new Set());
       groups.get(field).add(value);
