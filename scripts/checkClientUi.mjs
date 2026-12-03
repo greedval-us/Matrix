@@ -206,6 +206,7 @@ try {
   assert.match(reportGraph, /data-source-count="2"/);
   assert.match(reportGraph, /class="report-graph-legend"[\s\S]*Архив контактных данных за несколько лет/);
   assert.doesNotMatch(reportGraph, /class="report-graph-selection"/);
+  assert.match(reportGraph, /class="[^"]*report-graph-expand[^"]*"[^>]*aria-expanded="false"/);
   const aggregateReport = await renderComponent('/components/report/ReportPanel.vue', {
     state: { loading: false, report: { ...reportData, records: [], identifiers: [],
       aggregates: [{ id: 'aggregate-1', key: 'region', items: [{ value: '<city>', count: 3 }] }],

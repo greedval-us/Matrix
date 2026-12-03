@@ -56,6 +56,9 @@ function emitUpdate(values) {
 }
 const primaryAccents = {};
 const reportFixture = { mode: 'complete', saveOutcome: 'cancelled', folderOutcome: 'cancelled', requests: [], saved: [], pending: new Map() };
+const denseReportPhones = Array.from({ length: 5 }, (_, index) => String(70000000100 + index));
+const denseReportNames = ['Альфа', 'Бета', 'Гамма', 'Дельта', 'Эхо'].map(group =>
+  Array.from({ length: 4 }, (_, index) => `Узел ${group}-${index + 1} — искусственное значение для проверки`));
 const ordinarySearchRequests = [];
 const recordsColumns = [
   { key: 'title', label: 'Название', type: 'string', sortable: true },
@@ -350,6 +353,26 @@ function registerRecordsFixtures() {
   }
 }
 
+function denseReportItems(phone, metadata) {
+  const groups = denseReportPhones.map((number, index) => ({ numbers: [number], names: denseReportNames[index] }));
+  const links = [
+    { numbers: [denseReportPhones[0], denseReportPhones[1], denseReportPhones[2]], names: [denseReportNames[3][0]] },
+    { numbers: [denseReportPhones[1], denseReportPhones[3], denseReportPhones[4]], names: [denseReportNames[2][0]] },
+  ];
+  const records = [...groups, ...links];
+  // Five disjoint five-vertex cliques and two cross-group four-vertex records provide 62 unique edges.
+  return Array.from({ length: 20 }, (_, index) => {
+    const record = records[index % records.length];
+    const source = `dense-test-catalog-${index + 1}`;
+    return record.numbers.includes(phone) ? [
+      { object_data: { source_name: source, fields: {
+        id: `dense-test-record-${index + 1}`, number: record.numbers.join('; '), fio: record.names.join('; '),
+      } } },
+      metadata(source, `Учебный каталог №${index + 1}`),
+    ] : [];
+  }).flat();
+}
+
 async function runReportFixture(event, tabId, query) {
   assert.equal(Object.hasOwn(query, 'fio'), false, 'Reports must never search by name');
   assert.equal(Object.hasOwn(query, 'date_of_birth'), false, 'Reports must never search by birth date');
@@ -359,7 +382,8 @@ async function runReportFixture(event, tabId, query) {
   const metadata = (id, name) => ({ object_data_base: { name_table: id, name, trust: '1', info: 'Искусственный источник для проверки отчёта' } });
   const aggregate = { object_grouped: { key: 'country', item: [{ value: 'RU', count: 3 }] } };
   let items;
-  if (query.number) items = [
+  if (reportFixture.mode === 'dense') items = denseReportItems(query.number, metadata);
+  else if (query.number) items = [
     { object_data: { source_name: 'report-contact', fields: { ...fields, id: 'contact-1' } } },
     { object_data: { source_name: 'report-archive', fields: { ...fields, id: 'archive-1' } } },
     metadata('report-contact', 'Тестовые контакты'), metadata('report-archive', 'Тестовый архив'),
@@ -1108,7 +1132,7 @@ function readPhonePassportEdges(phoneSelector, passportSelector) {
   ).map(edge => ({
     pathCount: edge.querySelectorAll('.report-graph-edge').length,
     sourceCount: Number(edge.dataset.sourceCount),
-    title: edge.querySelector('.report-graph-edge title')?.textContent ?? '',
+    description: edge.querySelector('desc')?.textContent ?? '',
   }));
 }
 
@@ -1117,8 +1141,312 @@ function assertSharedPhonePassportEdge(edges) {
   const [edge] = edges;
   assert.equal(edge.pathCount, 1, 'The shared edge must draw a single line');
   assert.equal(edge.sourceCount, 2, 'The shared edge must retain both databases');
-  assert.match(edge.title, /Тестовые контакты/);
-  assert.match(edge.title, /Тестовый архив/);
+  assert.match(edge.description, /Тестовые контакты/);
+  assert.match(edge.description, /Тестовый архив/);
+}
+
+async function checkReportEdgeCaptions(dense) {
+  const { captions, obstacles, viewport } = await evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const viewport = document.querySelector('.report-graph-viewport');
+    const edges = [...viewport.querySelectorAll('.report-graph-edge-group')];
+    const captions = [...viewport.querySelectorAll('.report-graph-edge-badge')].map(badge => {
+      const group = badge.closest('[data-from][data-to]');
+      const edge = edges.find(edge => group && edge.dataset.from === group.dataset.from && edge.dataset.to === group.dataset.to);
+      const label = badge.parentElement.querySelector('.report-graph-edge-label');
+      const text = label.querySelector('tspan') || label;
+      const matrix = text.getScreenCTM();
+      return {
+        box: badge.getBoundingClientRect().toJSON(), textBox: label.getBoundingClientRect().toJSON(),
+        name: label.textContent.trim(), source: edge?.dataset.sourceCount === '1' ? edge.querySelector('desc').textContent.trim() : '',
+        font: parseFloat(getComputedStyle(text).fontSize) * Math.hypot(matrix.c, matrix.d),
+        horizontal: matrix.a > 0 && Math.abs(matrix.b) < 0.001 && Math.abs(matrix.c) < 0.001,
+      };
+    }).filter(({ box }) => box.width && box.height);
+    const obstacles = [...viewport.querySelectorAll('.report-graph-node-dot, .report-graph-node-label')]
+      .map(element => ({
+        name: element.closest('.report-graph-node').getAttribute('aria-label'),
+        box: element.getBoundingClientRect().toJSON(),
+      })).filter(({ box }) => box.width && box.height);
+    return { captions, obstacles, viewport: viewport.getBoundingClientRect().toJSON() };
+  });
+
+  if (dense) {
+    assert.ok(captions.some(({ name }) => /Учебн/iu.test(name)), 'Dense overview should identify a database on the graph itself');
+  } else {
+    assert.equal(captions.length, 8, 'All eight small-graph edges have captions');
+    const singleSource = captions.filter(({ source }) => source);
+    assert.ok(singleSource.length, 'The preview includes at least one single-source edge');
+    for (const { name, source } of singleSource) {
+      assert.ok(name.includes(source.slice(0, 5)), `Show the source name directly on its edge: ${name} / ${source}`);
+    }
+  }
+  for (const [index, caption] of captions.entries()) {
+    const { box, textBox, name } = caption;
+    assert.ok(caption.horizontal && caption.font >= 11.9, `Horizontal 12px caption expected: ${name} (${caption.font.toFixed(1)}px)`);
+    assert.ok(box.left >= viewport.left - 1 && box.right <= viewport.right + 1 &&
+      box.top >= viewport.top - 1 && box.bottom <= viewport.bottom + 1, `Caption clipped by viewport: ${name}`);
+    assert.ok(box.left <= textBox.left + 1 && box.right >= textBox.right - 1 &&
+      box.top <= textBox.top + 1 && box.bottom >= textBox.bottom - 1, `Text exceeds its badge: ${name}`);
+    for (const other of [...obstacles, ...captions.slice(index + 1)]) {
+      const xOverlap = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
+      const yOverlap = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
+      assert.ok(xOverlap <= 1 || yOverlap <= 1, `Caption overlaps another graph element: ${name} / ${other.name}`);
+    }
+  }
+  checks.push(`Report graph: ${captions.length} readable edge captions on the ${dense ? 'dense' : 'small'} overview`);
+}
+
+async function checkReportGraphHover(phoneSelector, passportSelector) {
+  const tooltip = '.report-graph-tooltip[role="tooltip"]';
+  const hover = selector => evaluate(selector => {
+    const element = document.querySelector(selector);
+    const { left, top, width, height } = element.getBoundingClientRect();
+    element.dispatchEvent(new PointerEvent('pointerenter', {
+      pointerType: 'mouse', clientX: left + width / 2, clientY: top + height / 2,
+    }));
+  }, selector);
+  const waitForTooltip = expectedText => waitFor((selector, expectedText) => {
+    const element = document.querySelector(selector);
+    if (!element || !element.getBoundingClientRect().width) return false;
+    return expectedText.every(text => element.innerText.includes(text));
+  }, tooltip, expectedText);
+
+  await hover(phoneSelector);
+  await waitForTooltip(['79000000000', 'Номер телефона']);
+  await evaluate(selector => {
+    document.querySelector(selector).dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  }, phoneSelector);
+  await waitFor(selector => !document.querySelector(selector)?.getBoundingClientRect().width, tooltip);
+
+  const edge = await evaluate((phone, passport) => {
+    const phoneId = document.querySelector(phone).dataset.nodeId;
+    const passportId = document.querySelector(passport).dataset.nodeId;
+    return `.report-graph-edge-group[data-from="${phoneId}"][data-to="${passportId}"], ` +
+      `.report-graph-edge-group[data-from="${passportId}"][data-to="${phoneId}"]`;
+  }, phoneSelector, passportSelector);
+  await hover(edge);
+  await waitForTooltip(['Тестовые контакты', 'Тестовый архив']);
+  await evaluate(selector => {
+    document.querySelector(selector).dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  }, edge);
+  await waitFor(selector => !document.querySelector(selector), tooltip);
+  const badgeCenter = await evaluate(selector => {
+    const { from, to } = document.querySelector(selector).dataset;
+    const badge = [...document.querySelectorAll('.report-graph-edge-badge')].find(element => {
+      const group = element.closest('[data-from][data-to]');
+      return group?.dataset.from === from && group.dataset.to === to;
+    });
+    if (!badge) return null;
+    const { left, top, width, height } = badge.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  }, edge);
+  assert.ok(badgeCenter, 'The shared edge has a visible caption');
+  await window.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', ...badgeCenter });
+  await waitForTooltip(['Тестовые контакты', 'Тестовый архив']);
+  await capture('search-report-graph-tooltip-light');
+  await waitForTooltip(['Тестовые контакты', 'Тестовый архив']);
+  await evaluate(() => {
+    const viewport = document.querySelector('.report-graph-viewport');
+    viewport.focus({ preventScroll: true });
+    viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  });
+  await waitFor(selector => !document.querySelector(selector)?.getBoundingClientRect().width, tooltip);
+  checks.push('Report graph: node and multi-source edge tooltips show complete data and dismiss with Escape');
+}
+
+async function checkFullPageReportGraph(phoneSelector) {
+  const expand = '.report-graph-expand[aria-expanded="false"]';
+  const modal = 'dialog.report-graph-fullscreen[open]';
+  const collapse = `${modal} .report-graph-expand[aria-expanded="true"]`;
+  const readView = (expanded, phoneSelector) => {
+    const viewport = document.querySelector('.report-graph-viewport');
+    const dialog = viewport?.closest('dialog.report-graph-fullscreen[open]');
+    if (!viewport || Boolean(dialog) !== expanded) return false;
+    const { left, top, right, bottom, width, height } = viewport.getBoundingClientRect();
+    const viewBox = viewport.viewBox.baseVal;
+    if (!width || !height || Math.abs(width - viewBox.width) > 1 || Math.abs(height - viewBox.height) > 1) return false;
+    const matrix = viewport.querySelector('.report-graph-world').getScreenCTM();
+    const center = new DOMPoint(left + width / 2, top + height / 2).matrixTransform(matrix.inverse());
+    return {
+      width, height, zoom: matrix.a, centerX: center.x, centerY: center.y,
+      nativeModal: dialog?.matches(':modal') ?? false,
+      inBounds: left >= -1 && top >= -1 && right <= innerWidth + 1 && bottom <= innerHeight + 1,
+      sameViewport: viewport === window.reportGraphInlineViewport,
+      selected: viewport.querySelector(phoneSelector)?.getAttribute('aria-pressed') === 'true',
+      selection: (dialog || document).querySelector('.report-graph-selection')?.textContent ?? '',
+    };
+  };
+
+  await click('.report-graph-zoom-in');
+  await evaluate(() => {
+    const viewport = document.querySelector('.report-graph-viewport');
+    window.reportGraphInlineViewport = viewport;
+    viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  });
+  const inline = await waitFor(readView, false, phoneSelector);
+  const assertState = view => {
+    assert.equal(view.sameViewport, true, 'The same graph canvas must survive the view changes');
+    assert.ok(Math.abs(view.zoom - inline.zoom) < 0.01, 'Manual zoom must survive the view changes');
+    assert.ok(Math.hypot(view.centerX - inline.centerX, view.centerY - inline.centerY) < 2,
+      'The manually panned world center must survive the view changes');
+    assert.equal(view.selected, true, 'The selected node must survive the view changes');
+    assert.match(view.selection, /Тестовые контакты/);
+    assert.match(view.selection, /Тестовый архив/);
+  };
+
+  assert.equal(await evaluate(selector => document.querySelector(selector)?.textContent.trim(), expand), 'На всю страницу');
+  await click(expand);
+  const expanded = await waitFor(readView, true, phoneSelector);
+  assert.equal(expanded.nativeModal, true, 'The expanded graph must open as a native modal');
+  assert.ok(expanded.width > inline.width + 20 && expanded.height > inline.height + 80,
+    `The graph canvas must grow from ${inline.width}×${inline.height} to a larger workspace`);
+  assertState(expanded);
+  await capture('search-report-graph-full-page-light');
+
+  window.setContentSize(measuredMinimumViewport.width, measuredMinimumViewport.height);
+  await window.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
+    ...measuredMinimumViewport, deviceScaleFactor: await evaluate(() => devicePixelRatio), mobile: false,
+  });
+  await waitFor(width => innerWidth === width, measuredMinimumViewport.width);
+  const minimum = await waitFor(readView, true, phoneSelector);
+  assert.equal(minimum.inBounds, true, 'The full-page canvas must fit inside the minimum viewport');
+  assertState(minimum);
+  await capture('search-report-graph-full-page-minimum-light');
+  assert.equal(await evaluate(selector => document.querySelector(selector)?.textContent.trim(), collapse), 'Свернуть');
+  await click(collapse);
+  await waitFor((dialog, toggle) => !document.querySelector(dialog) && document.activeElement === document.querySelector(toggle), modal, expand);
+  assertState(await waitFor(readView, false, phoneSelector));
+
+  window.setContentSize(VIEWPORT.width, VIEWPORT.height);
+  await window.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
+    ...VIEWPORT, deviceScaleFactor: await evaluate(() => devicePixelRatio), mobile: false,
+  });
+  await click(expand);
+  await waitFor(readView, true, phoneSelector);
+  for (const type of ['keyDown', 'keyUp']) {
+    await window.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {
+      type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27,
+    });
+  }
+  await waitFor((dialog, toggle) => !document.querySelector(dialog) && document.activeElement === document.querySelector(toggle), modal, expand);
+  assertState(await waitFor(readView, false, phoneSelector));
+  await evaluate(() => { delete window.reportGraphInlineViewport; });
+  checks.push('Report graph: expanded canvas fits at minimum size, button and Escape restore focus, and zoom, pan and selection survive');
+}
+
+async function checkDenseReportGraph() {
+  const modal = 'dialog.report-graph-fullscreen[open]';
+  const nodes = `${modal} .report-graph-node`;
+  const legend = `${modal} .report-graph-sources-details`;
+  const search = `${modal} .report-graph-search`;
+  const tooltip = `${modal} .report-graph-tooltip[role="tooltip"]`;
+  const seedPhone = denseReportPhones[0];
+  reportFixture.mode = 'dense';
+  try {
+    await window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+    });
+    await setInput('.search-value-input', seedPhone);
+    await click('.report-start-action');
+    await waitFor(() => document.querySelector('.report-panel h3')?.textContent === 'Отчёт готов');
+    await click('.report-graph-expand[aria-expanded="false"]');
+    await click(`${modal} .report-graph-fit`);
+
+    const geometry = await waitFor((modal, nodes, legend) => {
+      const viewport = document.querySelector(`${modal} .report-graph-viewport`);
+      if (!viewport) return false;
+      const width = viewport.getBoundingClientRect().width;
+      if (!width || Math.abs(width - viewport.viewBox.baseVal.width) > 1) return false;
+      const graphNodes = [...document.querySelectorAll(nodes)];
+      const centers = graphNodes.map(node => {
+        const { left, width } = node.querySelector('.report-graph-node-dot').getBoundingClientRect();
+        return left + width / 2;
+      });
+      const labels = [];
+      const unlabeled = [];
+      for (const node of graphNodes) {
+        const label = node.querySelector('.report-graph-node-label');
+        const value = label?.querySelector('tspan') || label;
+        const box = value?.getBoundingClientRect();
+        const name = node.getAttribute('aria-label');
+        if (!box?.width || !box.height || getComputedStyle(value).visibility !== 'visible') {
+          unlabeled.push(name);
+          continue;
+        }
+        const matrix = value.getScreenCTM();
+        labels.push({ name, x: box.x, y: box.y, right: box.right, bottom: box.bottom,
+          font: parseFloat(getComputedStyle(value).fontSize) * Math.hypot(matrix.c, matrix.d) });
+      }
+      return {
+        width, spread: Math.max(...centers) - Math.min(...centers), labels, unlabeled,
+        accessible: graphNodes.filter(node => node.getAttribute('role') === 'button'
+          && node.getAttribute('tabindex') === '0' && node.getAttribute('aria-label')).length,
+        edges: viewport.querySelectorAll('.report-graph-edge').length,
+        legendExpanded: document.querySelector(legend)?.open,
+      };
+    }, modal, nodes, legend);
+    assert.equal(geometry.accessible, 25, 'Every vertex remains keyboard-addressable in the overview');
+    assert.equal(geometry.edges, 62);
+    assert.ok(geometry.spread >= geometry.width * 0.48,
+      `Dense nodes span only ${Math.round(geometry.spread)}px on a ${Math.round(geometry.width)}px canvas`);
+    assert.ok(geometry.labels.length >= 3, 'The overview keeps useful value labels visible without selection');
+    for (const [index, label] of geometry.labels.entries()) {
+      assert.ok(label.font >= 10.9, `Visible label is only ${label.font.toFixed(1)} CSS px: ${label.name}`);
+      for (const other of geometry.labels.slice(index + 1)) {
+        const xOverlap = Math.min(label.right, other.right) - Math.max(label.x, other.x);
+        const yOverlap = Math.min(label.bottom, other.bottom) - Math.max(label.y, other.y);
+        assert.ok(xOverlap <= 1 || yOverlap <= 1, `Overlapping labels: ${label.name} / ${other.name}`);
+      }
+    }
+    assert.equal(geometry.legendExpanded, false, 'The long source legend is collapsed in the overview');
+    await checkReportEdgeCaptions(true);
+    await capture('search-report-graph-dense-full-page-light');
+    await click(`${legend} summary`);
+    await waitFor(selector => document.querySelector(selector)?.open &&
+      document.querySelector(selector).textContent.includes('Учебный каталог'), legend);
+    await click(`${legend} summary`);
+
+    const targetName = denseReportNames.flat().find(name => geometry.unlabeled.some(label => label.includes(name)))
+      || denseReportNames.at(-1).at(-1);
+    await evaluate((nodes, name) => {
+      const node = [...document.querySelectorAll(nodes)].find(node => node.getAttribute('aria-label').includes(name));
+      const { left, top, width, height } = node.querySelector('.report-graph-node-dot').getBoundingClientRect();
+      node.dispatchEvent(new PointerEvent('pointerenter', {
+        pointerType: 'mouse', clientX: left + width / 2, clientY: top + height / 2,
+      }));
+    }, nodes, targetName);
+    await waitFor((selector, name) => document.querySelector(selector)?.innerText.includes(name), tooltip, targetName);
+    await setInput(search, targetName);
+    await waitFor((selector, name) => {
+      const matches = document.querySelectorAll(selector);
+      return matches.length === 1 && matches[0].getAttribute('aria-label').includes(name);
+    }, nodes, targetName);
+    await setInput(search, '');
+    await waitFor(selector => document.querySelectorAll(selector).length === 25, nodes);
+
+    await evaluate((nodes, phone) => {
+      const seed = [...document.querySelectorAll(nodes)].find(node => node.getAttribute('aria-label').includes(phone));
+      seed.focus({ preventScroll: true });
+      seed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    }, nodes, seedPhone);
+    const focusNeighbors = `${modal} .report-graph-focus-neighbors`;
+    await waitFor(selector => document.querySelector(selector)?.textContent.includes('Показать соседей'), focusNeighbors);
+    assert.equal(await evaluate(selector => document.querySelectorAll(selector).length, nodes), 25,
+      'Selecting a seed must keep the overview until requesting its neighbors');
+    await click(focusNeighbors);
+    await waitFor(selector => document.querySelectorAll(selector).length === 8, nodes);
+    await clickText('Вернуться к обзору', `${modal} button`);
+    await waitFor(selector => document.querySelectorAll(selector).length === 25, nodes);
+    await click(`${modal} .report-graph-expand[aria-expanded="true"]`);
+    await waitFor(selector => !document.querySelector(selector), modal);
+    assert.equal(sessions.size, 0);
+    checks.push('Dense report graph: full-width layout, readable non-overlapping labels, collapsed legend, full hover/search values and opt-in neighbors');
+  } finally {
+    reportFixture.mode = 'complete';
+    await window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] });
+  }
 }
 
 async function runReportChecks() {
@@ -1130,6 +1458,9 @@ async function runReportChecks() {
   await window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] });
   await navigate('/search');
   const ordinaryCount = await evaluate(() => document.querySelectorAll('article[data-base-name] .mx-record').length);
+  await window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
   await click('.report-start-action');
   await waitFor(() => document.querySelector('.report-panel h3')?.textContent === 'Отчёт готов');
   assert.equal(sessions.size, 0, 'Report must dispose its isolated session');
@@ -1143,6 +1474,8 @@ async function runReportChecks() {
   const passportNode = '.report-graph-node[aria-label*="Паспорт"][aria-label*="1234567890"]';
   await waitFor((phone, passport) => Boolean(document.querySelector(phone) && document.querySelector(passport)), phoneNode, passportNode);
   assertSharedPhonePassportEdge(await evaluate(readPhonePassportEdges, phoneNode, passportNode));
+  await checkReportEdgeCaptions(false);
+  await window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] });
   const unselectedGraph = await evaluate(() => {
     const visibleLabels = selector => [...document.querySelectorAll(selector)].filter(label => {
       const style = getComputedStyle(label);
@@ -1184,6 +1517,7 @@ async function runReportChecks() {
   checks.push('Report graph: a wheel gesture increases the rendered graph scale');
   await evaluate(() => document.querySelector('.report-graph').scrollIntoView({ block: 'center' }));
   await capture('search-report-graph-light');
+  await checkReportGraphHover(phoneNode, passportNode);
   await evaluate(selector => {
     const node = document.querySelector(selector);
     node.focus();
@@ -1194,7 +1528,28 @@ async function runReportChecks() {
     return document.querySelector(selector)?.getAttribute('aria-pressed') === 'true' &&
       selection.includes('Тестовые контакты') && selection.includes('Тестовый архив');
   }, phoneNode);
-  checks.push('Report graph: keyboard selection still shows both databases for the related value');
+  const highlight = await evaluate((phone, passport) => {
+    const selected = document.querySelector(phone);
+    const related = document.querySelector(passport);
+    const unrelated = document.querySelector('.report-graph-node[aria-label*="СНИЛС"]');
+    const fill = (node, selector) => getComputedStyle(node.querySelector(selector)).fill;
+    return {
+      selected: selected.classList.contains('is-selected'),
+      related: related.classList.contains('is-related'),
+      unrelated: unrelated.classList.contains('is-muted'),
+      accent: fill(selected, '.report-graph-node-dot'),
+      relatedText: fill(related, '.report-graph-node-label'),
+      unrelatedText: fill(unrelated, '.report-graph-node-label'),
+    };
+  }, phoneNode, passportNode);
+  assert.equal(highlight.selected, true, 'The selected phone must remain marked');
+  assert.equal(highlight.related, true, 'The directly related passport must be highlighted');
+  assert.equal(highlight.unrelated, true, 'An indirect connection must remain visually muted');
+  assert.equal(highlight.relatedText, highlight.accent, 'The related passport text must share the accent color');
+  assert.notEqual(highlight.unrelatedText, highlight.accent, 'Unrelated text must retain a distinct color');
+  checks.push('Report graph: keyboard selection highlights nearby nodes and their labels and keeps all database details');
+  await capture('search-report-graph-selected-light');
+  await checkFullPageReportGraph(phoneNode);
 
   const reportQuery = await evaluate(() => document.querySelector('.search-value-input').value);
   const reportRequestsBeforeOrdinary = reportFixture.requests.length;
@@ -1261,7 +1616,7 @@ async function runReportChecks() {
   assert.equal(reportFixture.requests.length, beforeCancel + 1, 'Cancellation must prevent the next identifier request');
   assert.equal(sessions.size, 0);
   checks.push('Report: the graph updates during collection, and stopping preserves the received graph and prevents further linked searches');
-  reportFixture.mode = 'complete';
+  await checkDenseReportGraph();
 
   await navigate('/package-search');
   await click('input[name="package-mode"][value="report"]');
