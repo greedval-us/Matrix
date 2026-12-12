@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="1200" height="260" role="img" aria-labelledby="title desc">
+  <title id="title">Схема поиска в Matrix</title>
+  <desc id="desc">Клиент model 404 отправляет запрос серверу Matrix по gRPC. Сервер находит совпадения в индексах Manticore и передаёт результаты клиенту потоком.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#172621"/>
+      <stop offset=".6" stop-color="#171c1e"/>
+      <stop offset="1" stop-color="#172522"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#244838"/>
+      <stop offset="1" stop-color="#1b2e29"/>
+    </linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1.1" fill="#8fe6b4" opacity=".105"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="260" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="260" rx="20" fill="url(#dots)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+    <g stroke="#99efbd" transform="translate(140 98)">
+      <rect x="-57" y="-42" width="114" height="79" rx="8" fill="url(#metal)"/>
+      <path d="M-57 22H57M-13 37l-4 13h34l-4-13M-28 50H28"/>
+      <circle cx="-5" cy="-14" r="14" stroke="#4ade80"/>
+      <path d="M6 -3l13 13" stroke="#4ade80" stroke-width="5"/>
+    </g>
+    <g stroke="#99efbd" transform="translate(600 98)">
+      <rect x="-49" y="-43" width="98" height="38" rx="7" fill="url(#metal)"/>
+      <rect x="-49" y="5" width="98" height="38" rx="7" fill="url(#metal)"/>
+      <path d="M7 -24H33M7 24H33" stroke="#88cfa7"/>
+      <g stroke="#4ade80" stroke-width="7">
+        <path d="M-31 -24h.1M-17 -24h.1M-31 24h.1M-17 24h.1"/>
+      </g>
+    </g>
+    <g stroke="#99efbd" transform="translate(1060 98)">
+      <path d="M-44 -30V29a44 16 0 0 0 88 0V-30Z" fill="url(#metal)"/>
+      <ellipse cy="-30" rx="44" ry="16" fill="#285940"/>
+      <path d="M-44 -10a44 16 0 0 0 88 0M-44 10a44 16 0 0 0 88 0"/>
+      <path d="M-29 -2v.5M-29 18v.5M-29 37v.5" stroke="#4ade80" stroke-width="5" transform="translate(1 -7)"/>
+    </g>
+    <path d="M236 86H504l-10 -8m10 8-10 8M696 86H964l-10 -8m10 8-10 8" stroke="#8ba59a" stroke-width="2.8"/>
+    <path d="M504 124H236l10 -8m-10 8 10 8M964 124H696l10 -8m-10 8 10 8" stroke="#4ade80" stroke-width="3"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle">
+    <g font-size="23" fill="#dae4e0">
+      <text x="370" y="65">Запрос по gRPC</text>
+      <text x="830" y="65">Условия поиска</text>
+    </g>
+    <g font-size="23" fill="#81edaa">
+      <text x="370" y="162">Поток результатов</text>
+      <text x="830" y="162">Совпадения</text>
+    </g>
+    <g font-size="28" font-weight="700" fill="#f4f8f5">
+      <text x="140" y="195">model 404</text>
+      <text x="600" y="195">Сервер Matrix</text>
+      <text x="1060" y="195">Manticore</text>
+    </g>
+    <g font-size="22" fill="#b6c9c2">
+      <text x="140" y="228">Electron + Vue</text>
+      <text x="600" y="228">Node.js</text>
+      <text x="1060" y="228">Поисковые индексы</text>
+    </g>
+  </g>
+</svg>
