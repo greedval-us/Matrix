@@ -6,6 +6,8 @@
   "type": "module",
   "main": "src/main/index.js",
   "scripts": {
+    "types:generate": "proto-loader-gen-types --keepCase --longs String --enums String --defaults --oneofs --grpcLib @grpc/grpc-js --outDir .cache/proto src/protos/base_search.proto src/protos/records.proto src/protos/database_all.proto src/protos/releases.proto",
+    "typecheck": "npm run types:generate && vue-tsc -p tsconfig.json",
     "dev": "npm run build:preload && concurrently -k \"vite\" \"vite build --config vite.preload.config.js --watch\" \"wait-on http://localhost:5173 build/main/preload.cjs && cross-env MATRIX_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "start": "npm run build:client && electron .",
     "build:preload": "vite build --config vite.preload.config.js",
@@ -83,8 +85,10 @@
     "electron-builder": "^24.13.3",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.17",
+    "typescript": "5.9.2",
     "vite": "^7.0.6",
     "vue": "^3.5.18",
+    "vue-tsc": "3.1.6",
     "wait-on": "^8.0.4"
   }
 }
