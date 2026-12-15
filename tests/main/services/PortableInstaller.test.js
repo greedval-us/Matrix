@@ -178,8 +178,11 @@ test('missing helper readiness times out with a cancellation marker and leaves t
 async function waitForFile(filePath, timeoutMs = 10000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    try { return await fs.readFile(filePath, 'utf8'); }
-    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    try {
+      // WriteAllText can expose an empty marker before the status has been written.
+      const status = await fs.readFile(filePath, 'utf8');
+      if (status.length) return status;
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
     await delay(50);
   }
   throw new Error(`Timed out waiting for ${filePath}`);
