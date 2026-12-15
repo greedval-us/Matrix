@@ -1,31 +1,34 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { Database, Bookmark, Check, Copy } from 'lucide-vue-next';
 import { SOURCE_AVAILABLE_TRUST, formatResultCount } from '../../constants/resultPresentation.js';
 import { nonEmptyResultFields } from '../../../shared/utils/resultFields.js';
 
-const props = defineProps({
-  base: { type: Object, required: true },
-  active: Boolean,
-  saved: Boolean,
-  saving: Boolean,
-  copied: { type: String, default: '' },
-  start: { type: Number, default: 0 },
-  end: Number,
-  expanded: Boolean,
-  continuation: Boolean,
-  recordOffset: { type: Number, default: 0 },
-  recordCount: Number,
-  hideSave: Boolean,
-  fieldLabel: { type: Function, required: true },
-});
-const emit = defineEmits(['save', 'copy', 'toggle-details']);
+import type { SearchSource } from '../../utils/searchResults';
+
+const props = withDefaults(defineProps<{
+  base: SearchSource;
+  active?: boolean;
+  saved?: boolean;
+  saving?: boolean;
+  copied?: string;
+  start?: number;
+  end?: number;
+  expanded?: boolean;
+  continuation?: boolean;
+  recordOffset?: number;
+  recordCount?: number;
+  hideSave?: boolean;
+  fieldLabel: (key: string) => string;
+}>(), { copied: '', start: 0, recordOffset: 0 });
+const emit = defineEmits<{ save: [base: SearchSource]; copy: [value: string]; 'toggle-details': [expanded: boolean] }>();
 const first = computed(() => props.start === 0 && !props.continuation);
 const last = computed(() => props.end === undefined || props.end === props.base.data.length);
 const visibleData = computed(() => props.base.data.slice(props.start, props.end)
   .map(nonEmptyResultFields));
 
-function toggleDetails(event) {
+function toggleDetails(event: Event) {
+  if (!(event.currentTarget instanceof HTMLDetailsElement)) return;
   if (event.currentTarget.open !== props.expanded) emit('toggle-details', event.currentTarget.open);
 }
 </script>
@@ -83,7 +86,8 @@ function toggleDetails(event) {
       <p v-if="base.trust">Доступность: {{ base.trust === SOURCE_AVAILABLE_TRUST ? 'Доступна' : 'Недоступна' }}</p>
     </details>
     <div v-if="visibleData.length" :class="['divide-y divide-matrix-border', { 'border-t border-matrix-border': first }]">
-      <div v-for="(fields, index) in visibleData" :key="index" class="p-5 sm:px-6 sm:py-6">
+      <div v-for="(fields, index) in visibleData" :key="index"
+        :data-record-number="recordOffset + start + index + 1" class="p-5 sm:px-6 sm:py-6">
         <p class="mx-eyebrow mb-3">Запись {{ recordOffset + start + index + 1 }}</p>
         <dl class="mx-record grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[144px_minmax(0,1fr)]">
           <template v-for="([key, value], fieldIndex) in fields" :key="fieldIndex"

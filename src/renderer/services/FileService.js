@@ -1,16 +1,24 @@
+// @ts-check
 import { getFileApi, getFileDialogApi } from '../infrastructure/desktopApi.js';
 
 export class FileService {
   #pendingOperations = 0;
 
+  /**
+   * @param {ReturnType<typeof getFileDialogApi>} [fileDialog]
+   * @param {ReturnType<typeof getFileApi>} [fileAPI]
+   */
   constructor(fileDialog, fileAPI) {
     this.fileDialog = fileDialog;
     this.fileAPI = fileAPI;
+    /** @type {string | null} */
     this.currentFilePath = null;
+    /** @type {import('../../shared/ipc/files').FileData | null} */
     this.currentData = null;
     this.isLoading = false;
   }
 
+  /** @template T @param {() => Promise<T>} operation */
   async #withLoading(operation) {
     this.#pendingOperations++;
     this.isLoading = true;
@@ -40,6 +48,7 @@ export class FileService {
     });
   }
 
+  /** @param {string} [defaultName] @param {import('../../shared/ipc/files').Filters} [filters] */
   async saveFile(defaultName = 'newFile.txt', filters = []) {
     return this.#withLoading(async () => {
       const filePath = await (this.fileAPI ?? getFileApi()).saveDialog(defaultName, filters);
@@ -57,6 +66,7 @@ export class FileService {
     });
   }
 
+  /** @param {import('../../shared/ipc/files').FileData} data @param {string | null} [filePath] */
   async writeFile(data, filePath = this.currentFilePath) {
     if (!filePath) throw new Error('Нет пути к файлу для записи');
     return this.#withLoading(async () => {

@@ -50,6 +50,7 @@ export function getReportSearchValues(key, rawValue) {
 }
 
 /** Found searchable values only; requesting a seed alone is not evidence. */
+/** @returns {{field: string, values: string[]}[]} */
 export function buildReportSearchSummary(report = {}) {
   const groups = new Map();
   const seedKeys = new Set();

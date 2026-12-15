@@ -1,10 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
 import { ChevronDown } from 'lucide-vue-next';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
 import SearchFieldOption from './SearchFieldOption.vue';
 import { PRIMARY_SEARCH_FIELD_IDS } from '../../../shared/constants/searchItems.js';
-const props = defineProps({ tabId: { type: Number, required: true } });
+const props = defineProps<{ tabId: number }>();
 const searchUI = useSearchUIStore();
 const selectedFields = computed(() => searchUI.getSelectedFields(props.tabId));
 const primaryTypes = new Set(PRIMARY_SEARCH_FIELD_IDS);

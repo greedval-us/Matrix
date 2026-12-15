@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { StickyNote, ListTodo } from 'lucide-vue-next';
 import { useModalsStore } from '../../stores/modals';
 defineProps({ collapsed: Boolean });

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPinia, setActivePinia } from 'pinia';
-import { useNotesStore } from '../../../src/renderer/stores/notesStore.js';
-import { useTasksStore } from '../../../src/renderer/stores/tasksStore.js';
-import { useHistoryStore } from '../../../src/renderer/stores/historyStore.js';
+import { useNotesStore } from '../../../src/renderer/stores/notesStore.ts';
+import { useTasksStore } from '../../../src/renderer/stores/tasksStore.ts';
+import { useHistoryStore } from '../../../src/renderer/stores/historyStore.ts';
 
 function deferred() {
   let resolve, reject;

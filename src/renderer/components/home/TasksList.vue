@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { Trash2, Check, Plus } from 'lucide-vue-next';
 import { useTasksStore } from '../../stores/tasksStore';

@@ -1,10 +1,12 @@
-<script setup>
+<script setup lang="ts">
+import type { Row } from '../../services/records/recordsTypes';
 import { Trash2 } from 'lucide-vue-next';
 import AppDialog from '../ui/AppDialog.vue';
-const props = defineProps({ row: { type: Object, required: true }, busy: { type: Boolean, default: false }, error: { type: String, default: '' } });
-const emit = defineEmits(['confirm', 'close']);
+import { attachmentCount } from '../../utils/records.js';
+const props = withDefaults(defineProps<{ row: Row; busy?: boolean; error?: string }>(), { error: '' });
+const emit = defineEmits<{ confirm: []; close: [] }>();
 function close() { if (!props.busy) emit('close'); }
-function confirm() { if (!props.busy && !props.row.files.length) emit('confirm'); }
+function confirm() { if (!props.busy && !attachmentCount(props.row)) emit('confirm'); }
 </script>
 
 <template>
@@ -12,10 +14,10 @@ function confirm() { if (!props.busy && !props.row.files.length) emit('confirm')
     <form class="delete-record-form" :aria-busy="busy" @submit.prevent="confirm">
       <p class="delete-record-description">Запись <strong>№ {{ row.id }}</strong><template v-if="row.values.fio"> ({{ row.values.fio }})</template> будет удалена. Восстановить её через приложение не получится.</p>
       <p v-if="error" class="mx-alert text-sm" role="alert">{{ error }}</p>
-      <p v-else-if="row.files.length" class="mx-alert text-sm" role="alert">Сначала удалите прикреплённые файлы, затем удалите запись.</p>
+      <p v-else-if="attachmentCount(row)" class="mx-alert text-sm" role="alert">Сначала удалите прикреплённые файлы, затем удалите запись.</p>
       <div class="delete-record-actions">
         <button type="button" class="mx-button" :disabled="busy" autofocus @click="close">Отмена</button>
-        <button type="submit" class="mx-button delete-record-confirm" :disabled="busy || row.files.length > 0"><Trash2 aria-hidden="true" class="h-4 w-4" />{{ busy ? 'Удаляем…' : 'Удалить запись' }}</button>
+        <button type="submit" class="mx-button delete-record-confirm" :disabled="busy || attachmentCount(row) > 0"><Trash2 aria-hidden="true" class="h-4 w-4" />{{ busy ? 'Удаляем…' : 'Удалить запись' }}</button>
       </div>
     </form>
   </AppDialog>

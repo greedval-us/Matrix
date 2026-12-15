@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RecordsService, normalizeRecordsPage } from '../../../src/renderer/services/RecordsService.js';
-import { createRecordsState, createRecordsWorkflow } from '../../../src/renderer/services/records/recordsWorkflow.js';
+import { RecordsService, normalizeRecordsPage } from '../../../src/renderer/services/RecordsService.ts';
+import { createRecordsState, createRecordsWorkflow } from '../../../src/renderer/services/records/recordsWorkflow.ts';
 import { getRecordValue, formatRecordValue, formatAttachmentSize } from '../../../src/renderer/utils/records.js';
 
 const capabilities = { available: true, list: true, upload: true, download: true, remove: true, message: '' };
@@ -18,6 +18,41 @@ function setup(overrides = {}, timers = {}) {
   };
   return { state, service, actions: createRecordsWorkflow({ state, service, ...timers }) };
 }
+
+test('a late attachment reply does not replace a refreshed row with the same ID', async () => {
+  const reply = deferred();
+  const { state, actions } = setup({
+    list: async () => page([{ ...row, fileCount: 1, files: [] }]),
+    listFiles: () => reply.promise,
+  });
+  await actions.initialize();
+  const loading = actions.loadFiles(state.rows[0]);
+  await actions.refresh();
+  reply.resolve([file]);
+  await loading;
+  assert.deepEqual(state.rows[0].files, []);
+  assert.equal(state.rows[0].fileCount, 1);
+});
+
+test('a deferred attachment count prevents deletion and failed loading is retryable', async () => {
+  let attempts = 0, deletes = 0;
+  const { state, actions } = setup({
+    list: async () => page([{ ...row, fileCount: 1, files: [] }]),
+    getCapabilities: async () => ({ ...capabilities, delete: true }),
+    deleteRecord: async () => { deletes++; },
+    listFiles: async () => { if (++attempts === 1) throw new Error('offline'); return []; },
+  });
+  await actions.initialize();
+  actions.requestDelete(state.rows[0]);
+  await actions.confirmDelete();
+  assert.equal(deletes, 0);
+  actions.closeDelete();
+  await actions.loadFiles(state.rows[0]);
+  assert.equal(state.rows[0].filesError, 'offline');
+  await actions.loadFiles(state.rows[0]);
+  assert.equal(state.rows[0].fileCount, undefined);
+  assert.equal(state.rows[0].filesError, undefined);
+});
 
 test('unknown columns are derived from all rows and reserved-looking fields stay ordinary values', () => {
   const result = normalizeRecordsPage({ total: 2, rows: [

@@ -1,5 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { computed, shallowRef } from 'vue';
+import type { Filters } from '../services/records/recordsTypes';
 import PageHeading from '../components/ui/PageHeading.vue';
 import { finishDialogLeave } from '../components/ui/AppDialog.vue';
 import RecordsToolbar from '../components/records/RecordsToolbar.vue';
@@ -9,13 +10,13 @@ import RecordsFiltersDialog from '../components/records/RecordsFiltersDialog.vue
 import RemoveAttachmentDialog from '../components/records/RemoveAttachmentDialog.vue';
 import RecordEditorDialog from '../components/records/RecordEditorDialog.vue';
 import DeleteRecordDialog from '../components/records/DeleteRecordDialog.vue';
-import { useRecordsTable } from '../composables/useRecordsTable.js';
+import { useRecordsTable } from '../composables/useRecordsTable.ts';
 
 const records = useRecordsTable();
 const { state, available, busy } = records;
 const showFilters = shallowRef(false);
 const activeFilterCount = computed(() => Object.keys(state.filters).length);
-function applyFilters(filters) {
+function applyFilters(filters: Filters) {
   showFilters.value = false;
   void records.setFilters(filters);
 }
@@ -38,7 +39,8 @@ function applyFilters(filters) {
         :error="state.error" :query="state.query" :sort="state.sort" :capabilities="state.capabilities"
         :page="state.page" :page-size="state.pageSize" :filters="state.filters"
         :pending-rows="state.pendingRows" :pending-files="state.pendingFiles"
-        @sort="records.setSort" @upload="records.upload" @download="records.download" @remove="records.requestRemove" @edit="records.requestEdit" @delete="records.requestDelete" />
+        @sort="records.setSort" @load-files="records.loadFiles" @upload="records.upload" @download="records.download"
+        @remove="records.requestRemove" @edit="records.requestEdit" @delete="records.requestDelete" />
       <div class="records-pagination-container">
         <RecordsPagination :page="state.page" :page-size="state.pageSize" :total="state.total" :loading="busy || !available"
           @page="records.setPage" @page-size="records.setPageSize" />
@@ -51,13 +53,9 @@ function applyFilters(filters) {
     <Transition name="dialog" @after-leave="finishDialogLeave">
       <RecordEditorDialog v-if="state.editor" :editor="state.editor" :busy="state.editorBusy" :error="state.editorError"
         @change="records.setEditorValue" @save="records.saveRecord" @close="records.closeEditor" />
-    </Transition>
-    <Transition name="dialog" @after-leave="finishDialogLeave">
-      <DeleteRecordDialog v-if="state.rowDeleteTarget" :row="state.rowDeleteTarget" :busy="state.rowDeleteBusy" :error="state.rowDeleteError"
+      <DeleteRecordDialog v-else-if="state.rowDeleteTarget" :row="state.rowDeleteTarget" :busy="state.rowDeleteBusy" :error="state.rowDeleteError"
         @confirm="records.confirmDelete" @close="records.closeDelete" />
-    </Transition>
-    <Transition name="dialog" @after-leave="finishDialogLeave">
-      <RemoveAttachmentDialog v-if="state.deleteTarget" :file="state.deleteTarget.file" :busy="state.deleteBusy"
+      <RemoveAttachmentDialog v-else-if="state.deleteTarget" :file="state.deleteTarget.file" :busy="state.deleteBusy"
         :error="state.deleteError" @confirm="records.confirmRemove" @close="records.closeRemove" />
     </Transition>
   </div>

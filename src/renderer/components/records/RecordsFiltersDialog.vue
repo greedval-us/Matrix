@@ -1,19 +1,18 @@
-<script setup>
+<script setup lang="ts">
+import type { Column, Filters } from '../../services/records/recordsTypes';
+import { recordsErrorMessage } from '../../services/records/recordsOperationContext.ts';
 import { computed, reactive, ref } from 'vue';
 import AppDialog from '../ui/AppDialog.vue';
 import { CONTROL_FILTER_FIELDS, CONTROL_FILTER_MAX_LENGTH, CONTROL_LOCATIONS, normalizeControlFilters } from '../../../shared/constants/controlRecord.js';
 
-const props = defineProps({
-  columns: { type: Array, required: true },
-  filters: { type: Object, required: true },
-});
-const emit = defineEmits(['apply', 'close']);
+const props = defineProps<{ columns: Column[]; filters: Filters }>();
+const emit = defineEmits<{ apply: [filters: Filters]; close: [] }>();
 const draft = reactive({ ...props.filters });
 const error = ref('');
 const fields = computed(() => props.columns.filter(({ key }) => CONTROL_FILTER_FIELDS.includes(key)));
 function apply() {
   try { emit('apply', normalizeControlFilters(draft)); }
-  catch (reason) { error.value = reason.message; }
+  catch (reason) { error.value = recordsErrorMessage(reason); }
 }
 </script>
 
@@ -29,7 +28,7 @@ function apply() {
           </select>
           <input v-else v-model="draft[column.key]" :name="column.key" class="mx-input" autocomplete="off"
             :type="column.key === 'date' ? 'date' : 'search'" :maxlength="CONTROL_FILTER_MAX_LENGTH"
-            :min="column.key === 'date' ? '1000-01-01' : undefined" :max="column.key === 'date' ? '9999-12-31' : undefined" />
+            v-bind="column.key === 'date' ? { min: '1000-01-01', max: '9999-12-31' } : {}" />
         </label>
       </div>
       <p v-if="error" role="alert" class="mx-alert text-sm">{{ error }}</p>

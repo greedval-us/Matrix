@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SearchService } from '../../../src/renderer/services/SearchService.js';
+import { SearchService } from '../../../src/renderer/services/SearchService.ts';
 
 test('renderer delivers progress only to its tab and rejects another search until cancellation settles', async () => {
   let listener, complete;

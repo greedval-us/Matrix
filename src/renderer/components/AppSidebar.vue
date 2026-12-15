@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, onUnmounted, shallowRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-vue-next';
@@ -7,7 +7,7 @@ import { APP_DISPLAY_NAME } from '../../shared/constants/appDisplayName.js';
 import SidebarNav from './sidebar/SidebarNav.vue';
 import SidebarBot from './sidebar/SidebarBot.vue';
 import AppUpdateIndicator from './updates/AppUpdateIndicator.vue';
-import { useAppearance } from '../composables/useAppearance.js';
+import { useAppearance } from '../composables/useAppearance.ts';
 
 const route = useRoute();
 const { isDark, toggleAppearance } = useAppearance();

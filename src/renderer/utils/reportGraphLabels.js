@@ -39,6 +39,14 @@ export function routeReportGraphEdge({ start, end, path }, position) {
   return `M ${start.x} ${start.y} Q ${cx} ${cy} ${end.x} ${end.y}`;
 }
 
+/**
+ * @typedef {{x: number, y: number, width: number, height: number}} Box
+ * @typedef {{text: string, width: number}} Caption
+ * @param {(Box & {id: number | string, offsets: number[][], caption?: Caption, group?: string | null})[]} items
+ * @param {{ width: number; height: number }} bounds
+ * @param {Box[]} [obstacles]
+ * @returns {Map<number | string, { x: number; y: number; caption?: Caption }>}
+ */
 export function placeReportGraphLabels(items, { width, height }, obstacles = []) {
   const positions = new Map();
   if (!items.length || width <= VIEWPORT_PADDING * 2 || height <= VIEWPORT_PADDING * 2) return positions;

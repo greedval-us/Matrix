@@ -1,6 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { Download, RefreshCw } from 'lucide-vue-next';
-import { useAppUpdates } from '../../composables/useAppUpdates.js';
+import { useAppUpdates } from '../../composables/useAppUpdates.ts';
 
 const { state, supported, loaded, hasUpdate, error, busy, statusMessage, check, openDialog } = useAppUpdates();
 </script>

@@ -1,6 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { Menu } from 'lucide-vue-next';
-const collapsed = defineModel();
+const collapsed = defineModel<boolean>();
 const toggle = () => (collapsed.value = !collapsed.value);
 </script>
 

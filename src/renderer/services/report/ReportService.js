@@ -1,10 +1,11 @@
-import { SearchService } from '../SearchService.js';
+// @ts-check
+import { SearchService } from '../SearchService.ts';
 import { withSearchClient } from '../search/searchSession.js';
 import { createMonotonicIdGenerator } from '../../utils/monotonicId.js';
 import { getFileApi } from '../../infrastructure/desktopApi.js';
 import { SERVER_CONFIG_LIMITS } from '../../../shared/constants/serverConfig.js';
 import { getReportSeedQuery } from '../../../shared/utils/reportIdentifiers.js';
-import { collectReport } from './collectReport.js';
+import { collectReport } from './collectReport.ts';
 
 const nextReportId = createMonotonicIdGenerator();
 const WORD_FILTERS = Object.freeze([{ name: 'Документ Word', extensions: ['docx'] }]);
@@ -18,17 +19,21 @@ export class ReportService {
     this.operation = null;
   }
 
-  async collect({ seedQuery, onProgress, limits } = {}) {
+  /**
+   * @param {import('./reportTypes').CollectionOptions} options
+   * @returns {Promise<import('./reportTypes').Report>}
+   */
+  async collect({ seedQuery, onProgress, limits } = { seedQuery: {} }) {
     if (this.operation) throw new Error('Сбор отчёта уже выполняется.');
     const originalSeed = { ...seedQuery };
     getReportSeedQuery(originalSeed);
     const operation = { id: `report-${this.createId()}`, cancelled: false };
     this.operation = operation;
-    let report;
     const run = () => this.collectReport({
-      seedQuery: originalSeed, limits,
+      seedQuery: originalSeed,
+      ...(limits && { limits }),
+      ...(onProgress && { onProgress }),
       isCancelled: () => operation.cancelled,
-      onProgress,
       search: (query, options) => {
         if (operation.cancelled) return Promise.resolve({ meta: { cancelled: true } });
         return this.searchService.search(operation.id, {
@@ -37,21 +42,21 @@ export class ReportService {
       },
     });
     try {
-      try {
-        await withSearchClient(this.searchService, operation.id, async () => { report = await run(); }, {
-          onCleanupError: (error) => {
-            if (!report) return;
-            report.complete = false;
-            report.warnings.push(`Не удалось закрыть подключение отчёта: ${error?.message || String(error)}`);
-          },
-        });
-      } catch (error) {
-        if (!operation.cancelled) throw error;
-        // A cancelled connection may fail before the collector starts. Return
-        // the normal cancelled report shape without sending a search request.
-        report = await run();
+      let cleanupWarning = '';
+      const report = await withSearchClient(this.searchService, operation.id, run, {
+        onCleanupError(error) {
+          cleanupWarning = `Не удалось закрыть подключение отчёта: ${error instanceof Error ? error.message : String(error)}`;
+        },
+      });
+      if (cleanupWarning) {
+        report.complete = false;
+        report.warnings.push(cleanupWarning);
       }
       return report;
+    } catch (error) {
+      if (!operation.cancelled) throw error;
+      // Connection cancellation can precede collection. Build the normal cancelled snapshot.
+      return await run();
     } finally {
       if (this.operation === operation) this.operation = null;
     }
@@ -64,12 +69,13 @@ export class ReportService {
   }
 }
 
+/** @param {import('./reportTypes').Report} report */
 export async function saveReport(report, {
   fileApi = getFileApi(),
   loadExporter = () => import('./reportExport.js'),
 } = {}) {
   const { buildReportDocx, getReportFileName } = await loadExporter();
-  const filePath = await fileApi.saveDialog(getReportFileName(report), WORD_FILTERS);
+  const filePath = await fileApi.saveDialog(getReportFileName(report), [...WORD_FILTERS]);
   if (!filePath) return { cancelled: true, saved: false };
   const bytes = await buildReportDocx(report);
   const saved = await fileApi.write(filePath, bytes, true);

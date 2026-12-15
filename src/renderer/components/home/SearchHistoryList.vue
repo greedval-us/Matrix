@@ -1,11 +1,13 @@
-<script setup>
+<script setup lang="ts">
+import type { HistoryItem } from '../../../shared/ipc/desktop';
 import { ArrowUpRight, Trash2, History } from 'lucide-vue-next';
 import { useHistoryStore } from '../../stores/historyStore';
-import { key as fieldLabels } from '../../../shared/constants/translateKey';
+import { key as labels } from '../../../shared/constants/translateKey';
 import { useRouter } from 'vue-router';
+const fieldLabels: Readonly<Record<string, string>> = labels;
 const historyStore = useHistoryStore();
 const router = useRouter();
-function repeatSearch(entry) {
+function repeatSearch(entry: HistoryItem) {
   router.push({ name: 'Search', query: { key: entry.key, value: entry.value } });
 }
 </script>

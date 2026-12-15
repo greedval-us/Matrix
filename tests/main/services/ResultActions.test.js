@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { effectScope, nextTick, ref } from 'vue';
 import { loadProto } from '../../../src/main/utils/grpcLoader.js';
-import { useSearchResults } from '../../../src/renderer/composables/useSearchResults.js';
+import { useSearchResults } from '../../../src/renderer/composables/useSearchResults.ts';
 import { createResultAccumulator } from '../../../src/renderer/services/search/resultAccumulator.js';
 
 function setup({ addNote = async () => {}, clipboard = { writeText: async () => {} }, getFieldLabel = key => key } = {}) {
@@ -79,6 +79,47 @@ test('late note completion does not mark a new search as saved', async () => {
     complete();
     await saving;
     assert.equal(view.savedSources.value.size, 0);
+  } finally { scope.stop(); }
+});
+
+test('a pending save for an old result does not block or unlock the new result from the same source', async () => {
+  const saves = [];
+  const { view, scope, results } = setup({ addNote() {
+    const save = Promise.withResolvers();
+    saves.push(save);
+    return save.promise;
+  } });
+  try {
+    const first = view.saveNote(view.bases.value[0]);
+    results.value = [{ type: 'object_data', source: 'A', fields: [['number', '456']] }];
+    await nextTick();
+    const second = view.saveNote(view.bases.value[0]);
+    assert.equal(saves.length, 2);
+    saves[0].reject(new Error('stale error'));
+    await first;
+    assert.equal(view.notice.value, '');
+    assert.equal(view.savingSources.value.has('A'), true);
+    saves[1].resolve();
+    await second;
+    assert.equal(view.savedSources.value.has('A'), true);
+  } finally { scope.stop(); }
+});
+
+test('clipboard feedback belongs to the latest copy in the current results', async () => {
+  const pending = Promise.withResolvers();
+  const { view, scope, results } = setup({ clipboard: {
+    writeText: value => value === 'old' ? pending.promise : Promise.resolve(),
+  } });
+  try {
+    const old = view.copyValue('old');
+    await view.copyValue('new');
+    pending.reject(new Error('obsolete'));
+    await old;
+    assert.equal(view.notice.value, '');
+    assert.equal(view.copied.value, 'new');
+    results.value = [];
+    await nextTick();
+    assert.equal(view.copied.value, '');
   } finally { scope.stop(); }
 });
 

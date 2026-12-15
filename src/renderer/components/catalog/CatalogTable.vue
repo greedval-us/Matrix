@@ -1,18 +1,21 @@
-<script setup>
+<script setup lang="ts">
 import { useTemplateRef, watch } from 'vue';
 import { ArrowDown, ArrowUp, Database } from 'lucide-vue-next';
 import { CATALOG_COLUMNS as columns, SORT_ASCENDING } from '../../utils/catalog.js';
 import { SOURCE_AVAILABLE_TRUST, formatResultCount } from '../../constants/resultPresentation.js';
-const props = defineProps({
-  rows: { type: Array, required: true },
-  loading: { type: Boolean, default: false },
-  error: { type: String, default: null },
-  filtered: { type: Boolean, default: false },
-  sortKey: { type: String, default: null },
-  sortDirection: { type: String, required: true },
-});
-const emit = defineEmits(['sort']);
-const viewport = useTemplateRef('viewport');
+import type { CatalogRow } from '../../../shared/ipc/search';
+
+type SortKey = typeof columns[number]['key'];
+const props = withDefaults(defineProps<{
+  rows: CatalogRow[];
+  loading?: boolean;
+  error?: string | null;
+  filtered?: boolean;
+  sortKey?: SortKey | null;
+  sortDirection: 'asc' | 'desc';
+}>(), { error: null, sortKey: null });
+const emit = defineEmits<{ sort: [key: SortKey] }>();
+const viewport = useTemplateRef<HTMLElement>('viewport');
 watch(() => props.rows, () => { if (viewport.value) viewport.value.scrollTop = 0; }, { flush: 'post' });
 </script>
 

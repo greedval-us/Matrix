@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { useTabStore } from '../../stores/tabStore';
 import SearchTabContent from '../search/SearchTabContent.vue';
 const tabStore = useTabStore();

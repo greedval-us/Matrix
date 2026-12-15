@@ -1,14 +1,14 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { ChevronLeft, ChevronRight, ListChecks } from 'lucide-vue-next';
-const props = defineProps({ logs: { type: Array, required: true }, isRunning: { type: Boolean, default: false } });
+const props = defineProps<{ logs: readonly string[]; isRunning?: boolean }>();
 const pageSize = 100;
 // A null offset follows incoming events; an older page stays put while the batch runs.
-const historyStart = ref(null);
+const historyStart = ref<number | null>(null);
 const lastStart = computed(() => Math.max(0, props.logs.length - pageSize));
 const start = computed(() => Math.min(historyStart.value ?? lastStart.value, lastStart.value));
 const visibleLogs = computed(() => props.logs.slice(start.value, start.value + pageSize));
-const list = useTemplateRef('list');
+const list = useTemplateRef<HTMLElement>('list');
 watch([list, start, () => visibleLogs.value.length], () => {
   if (list.value) list.value.scrollTop = historyStart.value === null ? list.value.scrollHeight : 0;
 }, { flush: 'post' });

@@ -1,9 +1,8 @@
-<script setup>
-defineProps({
-  option: { type: Object, required: true },
-  selected: { type: Boolean, default: false },
-});
-defineEmits(['toggle']);
+<script setup lang="ts">
+import type { SEARCH_FIELD_OPTIONS } from '../../constants/searchFields.js';
+
+defineProps<{ option: typeof SEARCH_FIELD_OPTIONS[number]; selected?: boolean }>();
+defineEmits<{ toggle: [] }>();
 </script>
 
 <template>

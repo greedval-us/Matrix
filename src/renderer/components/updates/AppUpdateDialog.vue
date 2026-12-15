@@ -1,10 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { Check, Download, RefreshCw, X } from 'lucide-vue-next';
 import AppDialog from '../ui/AppDialog.vue';
-import { useAppUpdates } from '../../composables/useAppUpdates.js';
+import { useAppUpdates } from '../../composables/useAppUpdates.ts';
 
-const emit = defineEmits(['close']);
+const emit = defineEmits<{ close: [] }>();
 const { state, pendingAction, showManualDownload, error, message, busy, statusMessage, check, download, cancel, install, saveCopy } = useAppUpdates();
 const release = computed(() => state.value.release);
 const downloading = computed(() => state.value.status === 'downloading');

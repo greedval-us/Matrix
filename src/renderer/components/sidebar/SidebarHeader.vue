@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { APP_DISPLAY_NAME } from '../../../shared/constants/appDisplayName.js';
 
 defineProps({ collapsed: Boolean });

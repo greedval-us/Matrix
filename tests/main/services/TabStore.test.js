@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
-import { useTabStore } from '../../../src/renderer/stores/tabStore.js';
+import { useTabStore } from '../../../src/renderer/stores/tabStore.ts';
 
 test('tabs created in the same millisecond keep independent results and select adjacent tab on close', () => {
   setActivePinia(createPinia());

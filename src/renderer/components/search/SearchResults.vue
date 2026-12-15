@@ -1,5 +1,5 @@
-<script setup>
-import { computed, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
+<script setup lang="ts">
+import { type ComponentPublicInstance, computed, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual';
 import { Search } from 'lucide-vue-next';
 import SearchResultsStatus from './SearchResultsStatus.vue';
@@ -7,32 +7,35 @@ import SearchSuggestions from './SearchSuggestions.vue';
 import SearchSourceCard from './SearchSourceCard.vue';
 import ReportPanel from '../report/ReportPanel.vue';
 import LargeSearchResults from './LargeSearchResults.vue';
-import { useSearchUIStore } from '../../stores/uistore/serchStoreUI.js';
+import { useSearchUIStore } from '../../stores/uistore/serchStoreUI.ts';
 
+import type { SearchResultsState } from '../../composables/useSearchResults';
+import type { SearchSource } from '../../utils/searchResults';
+
+interface Block { key: string; base: SearchSource; start: number; end: number }
 const RECORDS_PER_BLOCK = 6;
-const props = defineProps({
-  tabId: { type: Number, required: true },
-  state: { type: Object, required: true },
-  viewport: Object,
-  scrollLead: Object,
-});
+const props = defineProps<{
+  tabId: number;
+  state: SearchResultsState;
+  viewport: HTMLElement | null;
+  scrollLead: HTMLElement | null;
+}>();
 const searchUI = useSearchUIStore();
 const reportState = computed(() => searchUI.getReportState(props.tabId));
-const { results, largeResults, loading, error, meta, received, hasSearched, activeBase, bases, recordCount,
+const { results, largeResults, loading, error, meta, received, hasSearched, activeBase, groups, bases, recordCount,
   suggestions, notice, copied, savedSources, savingSources, fieldLabel,
   searchRelated, copyValue, saveNote, retry } = props.state;
 const intro = useTemplateRef('intro');
 const list = useTemplateRef('list');
 const largeList = useTemplateRef('largeList');
 const scrollMargin = shallowRef(0);
-const expandedSources = shallowReactive(new Set());
-const focusedKey = shallowRef(null);
+const expandedSources = shallowReactive(new Set<string>());
+const focusedKey = shallowRef<string | null>(null);
 
 const layout = computed(() => {
-  const blocks = [];
-  const sourcePositions = new Map();
-  if (largeResults.value) return { blocks, sourcePositions };
-  for (const base of bases.value) {
+  const blocks: Block[] = [];
+  const sourcePositions = new Map<string, number>();
+  for (const base of groups.value) {
     sourcePositions.set(base.source, blocks.length);
     const blockCount = Math.max(1, Math.ceil(base.data.length / RECORDS_PER_BLOCK));
     for (let index = 0; index < blockCount; index++) {
@@ -44,9 +47,9 @@ const layout = computed(() => {
   return { blocks, sourcePositions };
 });
 
-function estimateBlockSize({ base, start, end }) {
+function estimateBlockSize({ base, start, end }: Block) {
   let height = start === 0 ? (base.info || base.count || base.trust ? 150 : 100) : 0;
-  for (let index = start; index < end; index++) height += 82 + base.data[index].length * 42;
+  for (let index = start; index < end; index++) height += 82 + (base.data[index]?.length ?? 0) * 42;
   return height;
 }
 
@@ -56,15 +59,15 @@ const virtualizer = useVirtualizer(computed(() => {
   return {
     count: blocks.length,
     getScrollElement: () => props.viewport ?? null,
-    getItemKey: index => blocks[index].key,
-    estimateSize: index => estimateBlockSize(blocks[index]),
+    getItemKey: (index: number) => blocks[index]?.key ?? index,
+    estimateSize: (index: number) => blocks[index] ? estimateBlockSize(blocks[index]) : 0,
     scrollMargin: scrollMargin.value,
     scrollPaddingStart: 16,
     useAnimationFrameWithResizeObserver: true,
     overscan: 2,
     // A streamed chunk can insert blocks above the current source.
-    anchorTo: 'end',
-    rangeExtractor(range) {
+    anchorTo: 'end' as const,
+    rangeExtractor(range: Parameters<typeof defaultRangeExtractor>[0]) {
       const indexes = defaultRangeExtractor(range);
       // Keep keyboard focus even when scrolling the focused control out of view.
       if (focusedIndex >= 0 && !indexes.includes(focusedIndex)) {
@@ -87,7 +90,7 @@ watch([() => props.viewport, () => props.scrollLead, intro, list], ([viewport, l
       - viewport.clientTop + viewport.scrollTop;
   };
   updateMargin();
-  let frame;
+  let frame = 0;
   const observer = new ResizeObserver(() => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(updateMargin);
@@ -105,16 +108,23 @@ watch(results, () => {
   virtualizer.value.measure();
 });
 
-function setDetailsExpanded(source, expanded) {
+function setDetailsExpanded(source: string, expanded: boolean) {
   if (expanded) expandedSources.add(source);
   else expandedSources.delete(source);
 }
 
-function measureBlock(element) {
+function onFocusOut(event: FocusEvent) {
+  if (event.currentTarget instanceof Element && event.relatedTarget instanceof Node &&
+    event.currentTarget.contains(event.relatedTarget)) return;
+  focusedKey.value = null;
+}
+
+function measureBlock(element: Element | ComponentPublicInstance | null) {
+  if (element !== null && !(element instanceof Element)) return;
   virtualizer.value.measureElement(element);
 }
 
-function scrollToSource(source) {
+function scrollToSource(source: string) {
   if (largeResults.value) {
     largeList.value?.showSource();
     return;
@@ -158,12 +168,12 @@ defineExpose({ scrollToSource });
     <LargeSearchResults v-if="largeResults" ref="largeList" :tab-id="tabId" :state="state" :viewport="viewport" />
     <div v-else-if="bases.length" ref="list" class="search-result-list relative"
       :style="{ height: `${virtualizer.getTotalSize()}px` }">
-      <div v-for="{ item, block } in visibleBlocks" :key="item.key" :ref="measureBlock"
+      <div v-for="{ item, block } in visibleBlocks" :key="block.key" :ref="measureBlock"
         :data-index="item.index" class="absolute inset-x-0 top-0"
         :class="{ 'pt-5': block.start === 0 && item.index > 0 }"
         :style="{ transform: `translateY(${item.start - scrollMargin}px)` }"
         @focusin="focusedKey = block.key"
-        @focusout="!$event.currentTarget.contains($event.relatedTarget) && (focusedKey = null)">
+        @focusout="onFocusOut">
         <SearchSourceCard :base="block.base" :start="block.start" :end="block.end"
           :active="activeBase === block.base.source" :saved="savedSources.has(block.base.source)"
           :saving="savingSources.has(block.base.source)" :expanded="expandedSources.has(block.base.source)"

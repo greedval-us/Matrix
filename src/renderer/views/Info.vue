@@ -1,8 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue';
 import { RefreshCw } from 'lucide-vue-next';
 import PageHeading from '../components/ui/PageHeading.vue';
-import { formatIndexStatus, useIndexStatus, PERCENT_COMPLETE } from '../composables/useIndexStatus.js';
+import { formatIndexStatus, useIndexStatus, PERCENT_COMPLETE } from '../composables/useIndexStatus.ts';
 
 const { status, config, loading, error, progress, refresh, start, stop } = useIndexStatus();
 onMounted(start);
@@ -33,7 +33,7 @@ onBeforeUnmount(stop);
         <p v-if="error" role="alert" class="mx-alert mt-4">{{ error }}</p>
         <template v-if="status">
           <div class="mt-5 h-2 overflow-hidden rounded-full bg-matrix-border" role="progressbar"
-            aria-label="Готовность индекса" :aria-valuenow="progress" aria-valuemin="0" :aria-valuemax="PERCENT_COMPLETE">
+            aria-label="Готовность индекса" :aria-valuenow="progress" :aria-valuemin="0" :aria-valuemax="PERCENT_COMPLETE">
             <div class="h-full rounded-full bg-matrix-accent transition-[width] duration-300"
               :style="{ width: progress + '%' }"></div>
           </div>

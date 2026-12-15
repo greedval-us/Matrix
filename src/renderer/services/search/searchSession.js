@@ -1,18 +1,17 @@
+// @ts-check
+import { withCleanup } from './withCleanup.ts';
+
 // Normal search owns one client; batch search owns one client around multiple queries.
+/**
+ * @template T
+ * @param {{createClient(id: string | number): Promise<unknown>, destroyClient(id: string | number): Promise<unknown>}} service
+ * @param {string | number} id
+ * @param {() => Promise<T>} run
+ * @param {{onCleanupError?: (error: unknown) => void}} [options]
+ */
 export async function withSearchClient(service, id, run, { onCleanupError } = {}) {
-  let requestError;
-  try {
+  return withCleanup(async () => {
     await service.createClient(id);
-    return await run();
-  } catch (error) {
-    requestError = error;
-    throw error;
-  } finally {
-    try {
-      await service.destroyClient(id);
-    } catch (error) {
-      if (onCleanupError) onCleanupError(error);
-      else if (!requestError) throw error;
-    }
-  }
+    return run();
+  }, () => service.destroyClient(id), onCleanupError);
 }

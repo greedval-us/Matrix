@@ -9,8 +9,8 @@ import { grpc, loadProto } from '../../../src/main/utils/grpcLoader.js';
 import { GrpcRecordsRepository } from '../../../src/main/services/records/GrpcRecordsRepository.js';
 import { RecordsService } from '../../../src/main/services/RecordsService.js';
 import { RecordsHandler } from '../../../src/main/ipc/RecordsHandler.js';
-import { RecordsService as RendererRecordsService } from '../../../src/renderer/services/RecordsService.js';
-import { createRecordsState, createRecordsWorkflow } from '../../../src/renderer/services/records/recordsWorkflow.js';
+import { RecordsService as RendererRecordsService } from '../../../src/renderer/services/RecordsService.ts';
+import { createRecordsState, createRecordsWorkflow } from '../../../src/renderer/services/records/recordsWorkflow.ts';
 
 const capabilities = { available: true, list: true, upload: true, download: true, remove: true, create: true, update: true, delete: true, message: '' };
 const fileId = 'dd23bb90-0c56-42b4-8d81-b35c2455ed66';
@@ -112,10 +112,29 @@ test('records use the current connection and client key for every operation and 
   current = { ...config(second.endpoint), apiKey: 'changed-client-key' };
   const result = await repo.list({ query: 'Иван', sort: { key: 'date', direction: 'desc' }, page: 2, pageSize: 50 });
   assert.deepEqual(result, { columns: [{ key: 'number', label: 'Номер', type: 'text', sortable: true }], rows: [{ id: '9007199254740993', values: { number: '+001' }, files: [{ id: fileId, name: 'отчёт.bin', size: 3, mimeType: 'application/octet-stream' }] }], total: 1 });
-  assert.deepEqual(second.requests[0].request, { query: 'Иван', sort_key: 'date', sort_direction: 'desc', page: 2, page_size: 50, filters: {} });
+  assert.deepEqual(second.requests[0].request, { query: 'Иван', sort_key: 'date', sort_direction: 'desc', page: 2, page_size: 50, filters: {}, omit_files: false });
   assert.equal(second.requests[0].key, 'changed-client-key');
   assert.ok(second.requests[0].deadline <= Date.now() + 1100);
   assert.equal(first.requests.length, 1);
+});
+
+test('table requests compact rows and resolves files only for the expanded row', async t => {
+  const remote = await loopback(t, {
+    listRecords: (_call, callback) => callback(null, { columns: [], rows: [{ id: '7', values: {}, file_count: 1 }], total: '1' }),
+    listFiles: (_call, callback) => callback(null, { files: [metadata] }),
+  });
+  const main = new RecordsService({ repository: repository(t, { getResolvedConfig: async () => config(remote.endpoint) }) });
+  const state = createRecordsState();
+  const workflow = createRecordsWorkflow({ state, service: new RendererRecordsService({ getApi: () => main }) });
+  await workflow.initialize();
+  assert.equal(remote.requests.at(-1).request.omit_files, true);
+  assert.equal(state.rows[0].fileCount, 1);
+  assert.deepEqual(state.rows[0].files, []);
+  await Promise.all([workflow.loadFiles(state.rows[0]), workflow.loadFiles(state.rows[0])]);
+  assert.equal(remote.requests.filter(request => request.name === 'listFiles').length, 1);
+  assert.deepEqual(remote.requests.at(-1).request, { id: '7' });
+  assert.equal(state.rows[0].files[0].name, metadata.name);
+  assert.equal(state.rows[0].fileCount, undefined);
 });
 
 test('record filter capability and column filters cross the protobuf boundary', async t => {
@@ -219,7 +238,26 @@ test('CRUD uses the ordinary key, preserves stable IDs and requires deletion con
   await assert.rejects(repo.deleteRecord({ rowId: row.id }), /подтвердил/);
   assert.deepEqual(remote.requests.map(call => call.key), ['client-secret', 'client-secret', 'client-secret']);
   assert.deepEqual(remote.requests[0].request, { values: { fio: 'Запись', initiator: 'Инициатор' } });
-  assert.deepEqual(remote.requests[1].request, { id: row.id, values: { initiator: '', note: '' } });
+  assert.deepEqual(remote.requests[1].request, { id: row.id, values: { initiator: '', note: '' }, expected_values: {} });
+});
+
+test('a conflicting edit carries the original value over gRPC and keeps the local draft', async t => {
+  const remote = await loopback(t, {
+    updateRecord: (_call, callback) => callback({ code: grpc.status.ABORTED, message: 'internal detail' }),
+  });
+  const main = new RecordsService({ repository: repository(t, { getResolvedConfig: async () => config(remote.endpoint) }) });
+  const state = createRecordsState();
+  const workflow = createRecordsWorkflow({ state, service: new RendererRecordsService({ getApi: () => main }) });
+  await workflow.initialize();
+  workflow.requestEdit(state.rows[0]);
+  workflow.setEditorValue('number', '+002');
+  await workflow.saveRecord();
+  assert.deepEqual(remote.requests.at(-1).request.expected_values, { number: '+001' });
+  assert.match(state.editorError, /обновите/i);
+  assert.doesNotMatch(state.editorError, /internal detail/);
+  assert.equal(state.editor.values.number, '+002');
+  assert.equal(state.editorBusy, false);
+  assert.deepEqual(state.pendingRows, []);
 });
 
 test('servers without CRUD capability fields keep editing disabled', async t => {

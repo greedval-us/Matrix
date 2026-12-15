@@ -1,11 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { computed, shallowRef } from 'vue';
 import { ChevronDown } from 'lucide-vue-next';
-import { key as fieldLabels } from '../../../shared/constants/translateKey.js';
+import { reportFieldLabel, reportQueryLabel } from '../../utils/reportLabels';
+
+import type { Report } from '../../services/report/reportTypes';
 
 const IDENTIFIER_PREVIEW_SIZE = 12;
 const SOURCE_PREVIEW_SIZE = 8;
-const props = defineProps({ report: { type: Object, required: true } });
+const props = defineProps<{ report: Report }>();
 const expanded = shallowRef(false);
 const identifiers = computed(() => props.report.identifiers || []);
 const sources = computed(() => props.report.sources || []);
@@ -13,8 +15,7 @@ const aggregateCount = computed(() => props.report.aggregates?.length || 0);
 const visibleIdentifiers = computed(() => expanded.value ? identifiers.value : identifiers.value.slice(0, IDENTIFIER_PREVIEW_SIZE));
 const visibleSources = computed(() => expanded.value ? sources.value : sources.value.slice(0, SOURCE_PREVIEW_SIZE));
 const hasMore = computed(() => !expanded.value && (identifiers.value.length > IDENTIFIER_PREVIEW_SIZE || sources.value.length > SOURCE_PREVIEW_SIZE));
-const seed = computed(() => Object.entries(props.report.seedQuery || {})
-  .map(([field, value]) => `${fieldLabels[field] || field}: ${value}`).join(' · '));
+const seed = computed(() => reportQueryLabel(props.report.seedQuery));
 </script>
 
 <template>
@@ -30,7 +31,7 @@ const seed = computed(() => Object.entries(props.report.seedQuery || {})
       <dl v-if="identifiers.length" class="report-identifiers grid gap-2 sm:grid-cols-2">
         <div v-for="identifier in visibleIdentifiers" :key="JSON.stringify([identifier.field, identifier.value])"
           class="report-identifier min-w-0 rounded-xl px-3 py-2.5">
-          <dt class="text-[11px] text-matrix-muted">{{ fieldLabels[identifier.field] || identifier.field }}</dt>
+          <dt class="text-[11px] text-matrix-muted">{{ reportFieldLabel(identifier.field) }}</dt>
           <dd class="mt-1 break-words text-[13px] font-medium text-matrix-secondary">{{ identifier.value }}</dd>
         </div>
       </dl>

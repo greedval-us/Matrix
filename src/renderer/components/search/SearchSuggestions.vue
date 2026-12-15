@@ -1,10 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import { ArrowUpRight } from 'lucide-vue-next';
-defineProps({
-  suggestions: { type: Array, required: true },
-  fieldLabel: { type: Function, required: true },
-});
-const emit = defineEmits(['search']);
+import type { SearchPreload, Suggestion } from '../../utils/searchResults';
+defineProps<{
+  suggestions: Suggestion[];
+  fieldLabel: (field: string) => string;
+}>();
+const emit = defineEmits<{ search: [preload: SearchPreload] }>();
 </script>
 
 <template>

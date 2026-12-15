@@ -1,7 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { House, SearchCheck, PackageSearch, Database, Table2, Settings, Info } from 'lucide-vue-next';
-const props = defineProps({ to: String, icon: String, label: String, collapsed: Boolean });
+const props = defineProps<{ to: string; icon: keyof typeof icons; label: string; collapsed?: boolean }>();
 const icons = {
   House,
   SearchCheckIcon: SearchCheck,

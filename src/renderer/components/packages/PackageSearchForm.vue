@@ -1,16 +1,17 @@
-<script setup>
+<script setup lang="ts">
+import type { SearchField } from '../../../shared/ipc/search';
 import { computed, watch } from 'vue';
 import { FileUp, Search, Square, FileText } from 'lucide-vue-next';
 import { DEFAULT_SEARCH_FIELD, SEARCH_FIELDS } from '../../../shared/constants/searchItems.js';
 import { REPORT_IDENTIFIER_FIELD_IDS } from '../../../shared/constants/reportPolicy.js';
 import { getExportFormat } from '../../services/export/exportFormats.js';
 import { parseBatchQueries } from '../../utils/searchQuery.js';
-defineProps({ isRunning: { type: Boolean, default: false } });
-const queryText = defineModel('queryText', { type: String, required: true });
-const searchField = defineModel('searchField', { type: String, required: true });
-const formats = defineModel('formats', { type: Object, required: true });
-const mode = defineModel('mode', { type: String, default: 'search' });
-const emit = defineEmits(['search', 'open-file', 'cancel']);
+defineProps<{ isRunning?: boolean }>();
+const queryText = defineModel<string>('queryText', { required: true });
+const searchField = defineModel<SearchField>('searchField', { required: true });
+const formats = defineModel<Record<string, boolean>>('formats', { required: true });
+const mode = defineModel<'search' | 'report'>('mode', { default: 'search' });
+const emit = defineEmits<{ search: []; 'open-file': []; cancel: [] }>();
 const queryCount = computed(() => parseBatchQueries(queryText.value).length);
 const hasFormats = computed(() => Object.values(formats.value).some(Boolean));
 const reportMode = computed(() => mode.value === 'report');
@@ -75,8 +76,8 @@ watch(mode, () => {
     <fieldset v-else :disabled="isRunning">
       <legend class="mb-2 text-sm font-medium text-matrix-secondary">Форматы сохранения</legend>
       <div class="flex flex-wrap gap-2">
-        <label v-for="(_, format) in formats" :key="format" class="mx-button !py-2 text-sm"
-          ><input :checked="formats[format]" @change="formats = { ...formats, [format]: $event.target.checked }" type="checkbox" class="accent-matrix-accent" />{{
+        <label v-for="(selected, format) in formats" :key="format" class="mx-button !py-2 text-sm"
+          ><input :checked="selected" @change="formats = { ...formats, [format]: ($event.target as HTMLInputElement).checked }" type="checkbox" class="accent-matrix-accent" />{{
             getExportFormat(format).label
           }}</label
         >

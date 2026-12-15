@@ -3,7 +3,7 @@ import App from "./App.vue";
 import router from "./router";
 import pinia from "./stores";
 import "./style.css";
-import { initializeAppearance } from './composables/useAppearance.js';
+import { initializeAppearance } from './composables/useAppearance.ts';
 
 initializeAppearance();
 const app = createApp(App);

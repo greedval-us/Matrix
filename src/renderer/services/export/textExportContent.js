@@ -1,4 +1,4 @@
-import { groupSearchResults } from '../../utils/searchResults.js';
+import { groupSearchResults } from '../../utils/searchResults.ts';
 import { nonEmptyResultFields } from '../../../shared/utils/resultFields.js';
 import { encodeCsvCell } from '../../../shared/utils/csv.js';
 

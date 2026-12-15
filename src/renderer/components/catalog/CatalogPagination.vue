@@ -1,16 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { CATALOG_PAGE_SIZE } from '../../utils/catalog.js';
 import { formatResultCount } from '../../constants/resultPresentation.js';
 
-const props = defineProps({
-  page: { type: Number, required: true },
-  pageCount: { type: Number, required: true },
-  total: { type: Number, required: true },
-  loading: { type: Boolean, default: false },
-});
-const emit = defineEmits(['page']);
+const props = defineProps<{ page: number; pageCount: number; total: number; loading?: boolean }>();
+const emit = defineEmits<{ page: [page: number] }>();
 const firstSource = computed(() => props.total ? (props.page - 1) * CATALOG_PAGE_SIZE + 1 : 0);
 const lastSource = computed(() => Math.min(props.page * CATALOG_PAGE_SIZE, props.total));
 </script>

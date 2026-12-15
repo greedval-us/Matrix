@@ -303,12 +303,27 @@ function registerRecordsFixtures() {
   handle(channels.records.readPage, async (_event, request) => {
     const capabilities = getCapabilities();
     if (!capabilities.list) return { capabilities, page: null };
-    try { return { capabilities, page: await list(request) }; }
+    try {
+      const page = await list(request);
+      if (recordsFixture.compact) {
+        for (const row of page.rows) {
+          if (row.files.length) row.fileCount = row.files.length;
+          row.files = [];
+        }
+      }
+      return { capabilities, page };
+    }
     catch (error) { return { capabilities, error: error.message }; }
+  });
+  handle(channels.records.listFiles, (_event, payload) => {
+    assert.deepEqual(Object.keys(payload), ['rowId']);
+    const row = recordsFixture.rows.find(item => item.id === payload.rowId);
+    recordsFixture.fileActions.push({ operation: 'listFiles', ...payload });
+    return structuredClone(row.files);
   });
   for (const operation of ['createRecord', 'updateRecord', 'deleteRecord']) {
     handle(channels.records[operation], (_event, payload) => {
-      const expectedKeys = operation === 'createRecord' ? ['values'] : operation === 'updateRecord' ? ['rowId', 'values'] : ['rowId'];
+      const expectedKeys = operation === 'createRecord' ? ['values'] : operation === 'updateRecord' ? ['expectedValues', 'rowId', 'values'] : ['rowId'];
       assert.deepEqual(Object.keys(payload).sort(), expectedKeys);
       recordsFixture.recordActions.push({ operation, ...structuredClone(payload) });
       const outcome = recordsFixture.nextRecordOutcome;
@@ -322,7 +337,12 @@ function registerRecordsFixtures() {
       }
       const row = recordsFixture.rows.find(item => item.id === payload.rowId);
       assert.ok(row, 'CRUD must address an existing record');
-      if (operation === 'updateRecord') { Object.assign(row.values, payload.values); return structuredClone(row); }
+      if (operation === 'updateRecord') {
+        const original = Object.fromEntries(Object.keys(payload.values).map(key => [key, row.values[key] ?? '']));
+        assert.deepEqual(payload.expectedValues, original);
+        Object.assign(row.values, payload.values);
+        return structuredClone(row);
+      }
       assert.equal(row.files.length, 0, 'Attached records require explicit attachment removal');
       recordsFixture.rows = recordsFixture.rows.filter(item => item.id !== row.id);
       return { deleted: true };
@@ -956,6 +976,7 @@ async function runRecordsCrudChecks() {
   progress('records-crud-checks');
   recordsFixture.mode = 'available';
   recordsFixture.columnFilters = true;
+  recordsFixture.compact = true;
   recordsColumns.splice(0, recordsColumns.length,
     ...[CONTROL_RECORD_FIELDS[0], { key: 'id', label: 'ID', type: 'text' }, ...CONTROL_RECORD_FIELDS.slice(1)]
       .map(field => ({ key: field.key, label: field.label, type: field.type === 'date' ? 'date' : 'text', sortable: true })));
@@ -998,7 +1019,12 @@ async function runRecordsCrudChecks() {
   await capture('records-control-status-dark');
   await click('button[aria-label="Включить светлую тему"]');
   checks.push('Records: ID hidden in the table, executor and realization colors in both themes, realization precedence, whitespace ignored');
+  const fileReads = () => recordsFixture.fileActions.filter(action => action.operation === 'listFiles');
+  assert.equal(fileReads().length, 0);
   await click('button[aria-label="Открыть запись record-1"]');
+  await waitFor(() => Boolean(document.querySelector('.record-details .record-file-name')));
+  assert.deepEqual(fileReads(), [{ operation: 'listFiles', rowId: 'record-1' }]);
+  checks.push('Records: compact pages request file metadata only for the expanded row');
   assert.ok(await evaluate(() => document.querySelector('.record-details').textContent.includes('1988\nДата уточняется')));
   await click('button[aria-label="Свернуть запись record-1"]');
   await evaluate(() => {
@@ -1071,6 +1097,7 @@ async function runRecordsCrudChecks() {
   await clickText('Сохранить', 'dialog button');
   await waitFor(() => !document.querySelector('dialog') && document.querySelector('.record-details')?.textContent.includes('Выполнено'));
   assert.equal(recordsFixture.rows.find(row => row.id === created.id).values.realization, 'Выполнено');
+  assert.deepEqual(recordsFixture.recordActions.at(-1).expectedValues, { realization: '' });
   checks.push('Records CRUD: all configured fields, retained draft on failure, confirmed create/edit, literal rendered text and stable ID');
 
   await click(`button[aria-label="Удалить запись ${created.id}"]`);
@@ -1711,6 +1738,13 @@ async function runSearchScrollChecks() {
   await window.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
     ...measuredMinimumViewport, deviceScaleFactor: await evaluate(() => devicePixelRatio), mobile: false,
   });
+  // At this breakpoint the whole tab becomes the scroll container. Allow the
+  // virtualizer's ResizeObserver to measure it before clicking the source.
+  await waitFor(width => {
+    const tab = document.querySelector('section[aria-label="Результаты поиска"]')?.parentElement;
+    return innerWidth === width && tab && tab.scrollHeight > tab.clientHeight;
+  }, measuredMinimumViewport.width);
+  await evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await jumpToLargeSource();
   assert.ok(await evaluate(name => [...document.querySelectorAll('article[data-base-name]')]
     .find(article => article.dataset.baseName === name)?.querySelector('details')?.open, LARGE_SOURCE_NAME));
@@ -1732,8 +1766,14 @@ async function runSearchScrollChecks() {
   await evaluate(() => document.querySelector('label[for^="search-row-"]').scrollIntoView());
   await setInput('input[id^="search-row-"]', String(DISK_SOURCE_SIZE));
   await clickText('Перейти');
-  await waitFor(size => document.body.textContent.includes(`Тестовая строка ${size}`), DISK_SOURCE_SIZE);
-  assert.ok(diskSearchReads.includes(DISK_SOURCE_SIZE - 1));
+  await waitFor(size => {
+    const pane = document.querySelector('section[aria-label="Результаты поиска"]').getBoundingClientRect();
+    const row = document.querySelector(`.large-search-list [data-record-number="${size}"]`);
+    if (!row?.textContent.includes(`Тестовая строка ${size}`)) return false;
+    const rect = row.getBoundingClientRect();
+    return rect.top >= pane.top - 1 && rect.top < pane.bottom;
+  }, DISK_SOURCE_SIZE);
+  assert.equal(diskSearchReads.at(-1), DISK_SOURCE_SIZE - 36);
   assert.ok(await evaluate(() => document.querySelectorAll('.search-results-page .mx-record').length <= 36));
   checks.push('Disk-backed search: automatic scroll, direct jump to row 500000, bounded result windows');
 }

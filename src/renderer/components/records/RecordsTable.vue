@@ -1,33 +1,44 @@
-<script setup>
-import { computed, nextTick, shallowRef, useId, watch } from 'vue';
+<script setup lang="ts">
+import type { Column, FileTarget, Filters, Row, RecordsState } from '../../services/records/recordsTypes';
+import { computed, useId } from 'vue';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Paperclip, Pencil, Search, Table2, Trash2 } from 'lucide-vue-next';
-import { formatRecordValue, getRecordValue } from '../../utils/records.js';
+import { attachmentCount, formatRecordValue, getRecordValue } from '../../utils/records.js';
 import { RECORDS_UNAVAILABLE_MESSAGE } from '../../../shared/constants/records.js';
+import { useRecordDetails } from '../../composables/useRecordDetails.ts';
 import RecordAttachments from './RecordAttachments.vue';
 
-const props = defineProps({
-  columns: { type: Array, default: () => [] },
-  rows: { type: Array, default: () => [] },
-  loading: { type: Boolean, default: false },
-  available: { type: Boolean, default: false },
-  error: { type: String, default: '' },
-  query: { type: String, default: '' },
-  filters: { type: Object, default: () => ({}) },
-  sort: { type: Object, default: null },
-  page: { type: Number, default: 1 },
-  pageSize: { type: Number, default: 25 },
-  capabilities: { type: Object, default: () => ({}) },
-  pendingRows: { type: Array, default: () => [] },
-  pendingFiles: { type: Array, default: () => [] },
+const props = withDefaults(defineProps<{
+  columns?: Column[];
+  rows?: Row[];
+  loading?: boolean;
+  available?: boolean;
+  error?: string;
+  query?: string;
+  filters?: Filters;
+  sort?: RecordsState['sort'];
+  page?: number;
+  pageSize?: number;
+  capabilities?: Partial<RecordsState['capabilities']>;
+  pendingRows?: string[];
+  pendingFiles?: string[];
+}>(), {
+  columns: () => [], rows: () => [], query: '', error: '', filters: () => ({}), sort: null,
+  page: 1, pageSize: 25, capabilities: () => ({}), pendingRows: () => [], pendingFiles: () => [],
 });
-const emit = defineEmits(['sort', 'upload', 'download', 'remove', 'edit', 'delete']);
+const emit = defineEmits<{
+  sort: [key: string];
+  'load-files': [row: Row];
+  upload: [row: Row];
+  download: [target: FileTarget];
+  remove: [target: FileTarget];
+  edit: [row: Row];
+  delete: [row: Row];
+}>();
 const primaryKeys = new Set(['date', 'source_id', 'number', 'fio', 'initiator', 'executor', 'location']);
 const wideDetailKeys = new Set(['note', 'realization', 'intersections']);
 const tableId = useId();
-const viewport = shallowRef(null);
-const viewportWidth = shallowRef(Infinity);
-const expandedId = shallowRef(null);
-const minimumColumnWidths = { date: 525, source_id: 890, number: 650 };
+const { viewport, viewportWidth, expandedId, toggleDetails } = useRecordDetails(props, row => emit('load-files', row));
+const minimumColumnWidths: Record<string, number> = { date: 525, source_id: 890, number: 650 };
 const primaryColumns = computed(() => {
   const summary = props.columns.filter(({ key }) =>
     primaryKeys.has(key) && viewportWidth.value > (minimumColumnWidths[key] ?? 0));
@@ -38,66 +49,35 @@ const hasRows = computed(() => props.rows.length > 0);
 const hasSearchCriteria = computed(() => Boolean(props.query.trim() || Object.keys(props.filters).length));
 const emptyMessage = computed(() => hasSearchCriteria.value ? 'Ничего не найдено' : 'В таблице пока нет записей');
 
-watch(viewport, (element, _, onCleanup) => {
-  if (!element) return;
-  let frame;
-  const observer = new ResizeObserver(([entry]) => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => { viewportWidth.value = entry.contentRect.width; });
-  });
-  observer.observe(element);
-  onCleanup(() => {
-    observer.disconnect();
-    cancelAnimationFrame(frame);
-  });
-});
-
-watch([() => props.page, () => props.pageSize, () => props.query, () => props.sort, () => props.filters], () => {
-  expandedId.value = null;
-  if (viewport.value) viewport.value.scrollTop = 0;
-});
-
-function displayValue(row, key) {
+function displayValue(row: Row, key: string) {
   const value = formatRecordValue(getRecordValue(row, key));
   return key === 'date' ? value.replace(/^(\d{4})-(\d{2})-(\d{2})$/u, '$3.$2.$1') : value;
 }
 
-function rowHighlight(row) {
+function rowHighlight(row: Row) {
   if (String(getRecordValue(row, 'realization') ?? '').trim()) return 'records-row-realized';
   if (String(getRecordValue(row, 'executor') ?? '').trim()) return 'records-row-assigned';
   return '';
 }
 
-function detailColumns(row) {
+function detailColumns(row: Row) {
   return props.columns.filter(({ key }) => {
     const value = getRecordValue(row, key);
     return value != null && value !== '';
   });
 }
 
-async function toggleDetails(rowId, detailId) {
-  expandedId.value = expandedId.value === rowId ? null : rowId;
-  if (expandedId.value !== rowId) return;
-  await nextTick();
-  const pane = viewport.value;
-  const detail = document.getElementById(detailId);
-  if (pane && detail) {
-    const hidden = detail.getBoundingClientRect().top - pane.getBoundingClientRect().bottom + 80;
-    if (hidden > 0) pane.scrollTop += hidden;
-  }
+function ariaSort(column: Column) {
+  if (column.sortable === false || props.sort?.key !== column.key) return {};
+  return { 'aria-sort': props.sort.direction === 'asc' ? 'ascending' : 'descending' } as const;
 }
 
-function ariaSort(column) {
-  if (column.sortable === false || props.sort?.key !== column.key) return undefined;
-  return props.sort.direction === 'asc' ? 'ascending' : 'descending';
-}
-
-function sortIcon(column) {
+function sortIcon(column: Column) {
   if (props.sort?.key !== column.key) return ArrowUpDown;
   return props.sort.direction === 'asc' ? ArrowUp : ArrowDown;
 }
 
-function sortLabel(column) {
+function sortLabel(column: Column) {
   const nextDirection = props.sort?.key === column.key && props.sort.direction === 'asc'
     ? 'по убыванию'
     : 'по возрастанию';
@@ -127,7 +107,7 @@ function sortLabel(column) {
               scope="col"
               class="records-heading"
               :data-field="column.key"
-              :aria-sort="ariaSort(column)"
+              v-bind="ariaSort(column)"
             >
               <button
                 v-if="column.sortable !== false"
@@ -160,18 +140,18 @@ function sortLabel(column) {
                 <div class="record-row-actions">
                   <button type="button" class="mx-icon-button mx-icon-button-compact record-details-toggle"
                     :aria-expanded="expandedId === row.id"
-                    :aria-controls="expandedId === row.id ? `${tableId}-details-${index}` : undefined"
+                    v-bind="expandedId === row.id ? { 'aria-controls': `${tableId}-details-${index}` } : {}"
                     :aria-label="`${expandedId === row.id ? 'Свернуть' : 'Открыть'} запись ${row.id}`"
-                    :title="row.files.length ? `Подробности записи · файлов ${row.files.length}` : 'Подробности записи'"
+                    :title="attachmentCount(row) ? `Подробности записи · файлов ${attachmentCount(row)}` : 'Подробности записи'"
                     @click="toggleDetails(row.id, `${tableId}-details-${index}`)">
-                    <template v-if="row.files.length">
+                    <template v-if="attachmentCount(row)">
                       <Paperclip aria-hidden="true" class="h-3.5 w-3.5" />
-                      <span aria-hidden="true">{{ row.files.length }}</span>
+                      <span aria-hidden="true">{{ attachmentCount(row) }}</span>
                     </template>
                     <ChevronDown v-else aria-hidden="true" class="h-4 w-4" :class="{ 'rotate-180': expandedId === row.id }" />
                   </button>
                   <button type="button" class="mx-icon-button mx-icon-button-compact" :disabled="pendingRowIds.has(row.id) || capabilities.update !== true" :aria-label="`Редактировать запись ${row.id}`" :title="capabilities.update ? 'Редактировать запись' : 'Редактирование недоступно на этом сервере'" @click="emit('edit', row)"><Pencil aria-hidden="true" class="h-4 w-4" /></button>
-                  <button type="button" class="mx-icon-button mx-icon-button-compact record-row-delete" :disabled="pendingRowIds.has(row.id) || capabilities.delete !== true" :aria-label="`Удалить запись ${row.id}`" :title="!capabilities.delete ? 'Удаление записей недоступно на этом сервере' : row.files.length ? 'Сначала удалите прикреплённые файлы' : 'Удалить запись'" @click="emit('delete', row)"><Trash2 aria-hidden="true" class="h-4 w-4" /></button>
+                  <button type="button" class="mx-icon-button mx-icon-button-compact record-row-delete" :disabled="pendingRowIds.has(row.id) || capabilities.delete !== true" :aria-label="`Удалить запись ${row.id}`" :title="!capabilities.delete ? 'Удаление записей недоступно на этом сервере' : attachmentCount(row) ? 'Сначала удалите прикреплённые файлы' : 'Удалить запись'" @click="emit('delete', row)"><Trash2 aria-hidden="true" class="h-4 w-4" /></button>
                 </div>
               </td>
             </tr>
@@ -186,7 +166,12 @@ function sortLabel(column) {
                   </dl>
                   <div class="record-detail-files">
                     <h3>Файлы</h3>
-                    <RecordAttachments :row="row" :capabilities="capabilities" :pending="pendingRowIds.has(row.id)"
+                    <div v-if="row.filesError" class="mx-alert text-sm" role="alert">
+                      {{ row.filesError }}
+                      <button type="button" class="mx-button" @click="emit('load-files', row)">Повторить</button>
+                    </div>
+                    <p v-else-if="row.fileCount" role="status" class="text-sm">Загружаем список файлов…</p>
+                    <RecordAttachments v-else :row="row" :capabilities="capabilities" :pending="pendingRowIds.has(row.id)"
                       :pending-files="pendingFiles" @upload="emit('upload', $event)"
                       @download="emit('download', $event)" @remove="emit('remove', $event)" />
                   </div>
@@ -203,7 +188,7 @@ function sortLabel(column) {
         <p v-if="hasSearchCriteria">Измените условия поиска.</p>
       </div>
     </div>
-    <div v-else-if="!loading && !error" class="mx-empty records-empty" :role="!available ? 'status' : undefined">
+    <div v-else-if="!loading && !error" class="mx-empty records-empty" v-bind="available ? {} : { role: 'status' }">
       <Table2 aria-hidden="true" class="records-empty-icon" />
       <p class="records-empty-title">{{ available ? emptyMessage : 'Таблица ожидает подключения' }}</p>
       <p v-if="!available">{{ capabilities.message || RECORDS_UNAVAILABLE_MESSAGE }}</p>

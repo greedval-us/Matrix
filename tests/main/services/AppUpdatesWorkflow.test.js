@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAppUpdatesController } from '../../../src/renderer/composables/useAppUpdates.js';
+import { createAppUpdatesController } from '../../../src/renderer/composables/useAppUpdates.ts';
 
 const release = { version: '1.0.28', name: 'Matrix 1.0.28', size: 104857600, notes: 'Исправления',
   publishedAt: '2026-11-16T10:00:00Z', platform: 'win32', arch: 'x64', kind: 'portable', sha256: 'a'.repeat(64) };

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collectReport } from '../../../src/renderer/services/report/collectReport.js';
+import { collectReport } from '../../../src/renderer/services/report/collectReport.ts';
 import { canonicalizeReportIdentifier, getReportSeedQuery } from '../../../src/shared/utils/reportIdentifiers.js';
 
 const PHONE = '70000000000';
@@ -8,6 +8,25 @@ const PASSPORT = '1234567890';
 const SNILS = '12345678901';
 const row = (source, fields) => ({ object_data: { source_name: source, fields } });
 const metadata = (count = 0, extra = {}) => ({ meta: { total_hits: String(count), returned_hits: String(count), ...extra } });
+
+test('completed queries cannot push late data into the next query or the finished report', async () => {
+  let previousChunk;
+  const events = [];
+  const report = await collectReport({
+    seedQuery: { number: PHONE, passport: PASSPORT },
+    onProgress: event => events.push(event.type),
+    async search(query, { onChunk }) {
+      previousChunk?.([row('late', { snils: SNILS })]);
+      previousChunk = onChunk;
+      onChunk([row('first', { number: PHONE })]);
+      return metadata(1);
+    },
+  });
+  previousChunk([row('late', { number: PHONE })]);
+  assert.deepEqual(report.queries.map(item => item.query), [{ number: PHONE }, { passport: PASSPORT }]);
+  assert.deepEqual(report.records[0].sources, ['first']);
+  assert.equal(events.at(-1), 'finished');
+});
 
 test('report follows phone, passport and SNILS globally, merging exact duplicates and preserving provenance', async () => {
   const calls = [];
@@ -228,6 +247,14 @@ test('server truncation uses exact 64-bit counts and incomplete shards make a pa
   assert.equal(report.queries[0].meta.total_hits, '9007199254740993');
   assert.ok(report.warnings.some((warning) => warning.includes('9007199254740993')));
   assert.ok(report.warnings.some((warning) => warning.includes('частей индекса: 2 из 3')));
+});
+
+test('an unconfirmed empty search cannot produce a complete report', async () => {
+  const report = await collectReport({ seedQuery: { number: PHONE }, search: async () =>
+    metadata(0, { partial: true, indexed_shards: 1, total_shards: 1 }) });
+  assert.equal(report.complete, false);
+  assert.equal(report.queries[0].status, 'partial');
+  assert.equal(report.records.length, 0);
 });
 
 test('partial server responses do not invent an index update or shard deficit as their cause', async () => {
