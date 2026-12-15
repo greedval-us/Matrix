@@ -1,3 +1,4 @@
+// @ts-check
 import electron from "electron";
 import { IPC_CHANNELS as channels } from "../../shared/constants/ipcChannels.js";
 import { assertRendererStoreKey, RENDERER_COLLECTION_KEYS } from "../services/rendererStorePolicy.js";
@@ -5,6 +6,7 @@ import { registerIpcHandlers } from "./registerIpcHandlers.js";
 import { wrapHandler } from "../utils/ipcWrapper.js";
 
 export class StoreHandler {
+  /** @param {import('./handlers').StoreOperations} storeService */
   constructor(storeService, { ipc = electron.ipcMain, wrap = wrapHandler } = {}) {
     this.storeService = storeService;
     this.ipc = ipc;
@@ -15,7 +17,8 @@ export class StoreHandler {
     this.unregister?.();
     const store = this.storeService;
     const collectionKey = assertRendererStoreKey;
-    this.unregister = registerIpcHandlers(this.ipc, {
+    /** @type {import('./handlers').Handlers<'store' | 'notes' | 'tasks' | 'history'>} */
+    const requests = {
       [channels.store.get]: (_, key) => store.get(collectionKey(key)),
       [channels.store.set]: (_, { key, value }) => store.set(collectionKey(key), value),
       [channels.store.delete]: (_, key) => store.delete(collectionKey(key)),
@@ -34,7 +37,8 @@ export class StoreHandler {
       [channels.store.history.add]: (_, { key, value }) => store.addHistoryItem(key, value),
       [channels.store.history.delete]: (_, id) => store.deleteHistoryItem(id),
       [channels.store.history.clear]: () => store.clearHistory(),
-    }, {}, this.wrap);
+    };
+    this.unregister = registerIpcHandlers(this.ipc, requests, {}, this.wrap);
   }
 
   shutdown() { this.unregister?.(); }

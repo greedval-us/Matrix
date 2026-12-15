@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { useConnectionSettings } from '../../../src/renderer/composables/useConnectionSettings.js';
-import { useIndexStatus, STATUS_POLL_INTERVAL_MS } from '../../../src/renderer/composables/useIndexStatus.js';
+import { useConnectionSettings } from '../../../src/renderer/composables/useConnectionSettings.ts';
+import { useIndexStatus, STATUS_POLL_INTERVAL_MS } from '../../../src/renderer/composables/useIndexStatus.ts';
 
 test('settings preserve redacted key semantics and recover after failure', async () => {
   let draft;

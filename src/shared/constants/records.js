@@ -1,5 +1,5 @@
 export const DEFAULT_RECORDS_PAGE_SIZE = 25;
-export const RECORDS_PAGE_SIZES = Object.freeze([25, 50, 100]);
+export const RECORDS_PAGE_SIZES = Object.freeze(/** @type {const} */ ([25, 50, 100]));
 export const RECORDS_QUERY_MAX_LENGTH = 2000;
 export const RECORDS_IDENTIFIER_MAX_LENGTH = 512;
 export const RECORDS_SEARCH_DELAY_MS = 300;

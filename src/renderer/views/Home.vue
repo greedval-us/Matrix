@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { Search } from 'lucide-vue-next';
 import { useNotesStore } from '../stores/notesStore';

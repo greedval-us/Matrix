@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
-import { useTabStore } from '../../../src/renderer/stores/tabStore.js';
-import { useSearchUIStore } from '../../../src/renderer/stores/uistore/serchStoreUI.js';
-import { usePackagesSearchStoreUI } from '../../../src/renderer/stores/uistore/packejesSearchStoreUI.js';
+import { useTabStore } from '../../../src/renderer/stores/tabStore.ts';
+import { useSearchUIStore } from '../../../src/renderer/stores/uistore/serchStoreUI.ts';
+import { usePackagesSearchStoreUI } from '../../../src/renderer/stores/uistore/packejesSearchStoreUI.ts';
 import { ReportService } from '../../../src/renderer/services/report/ReportService.js';
 
 function fixtureReport(overrides = {}) {

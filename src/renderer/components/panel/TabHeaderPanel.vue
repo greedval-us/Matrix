@@ -1,8 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { X, LoaderCircle } from 'lucide-vue-next';
-import { useTabStore } from '../../stores/tabStore';
+import { useTabStore, type Tab } from '../../stores/tabStore';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
-defineProps({ tab: { type: Object, required: true } });
+defineProps<{ tab: Tab }>();
 const tabStore = useTabStore();
 const searchUI = useSearchUIStore();
 </script>
@@ -21,7 +21,7 @@ const searchUI = useSearchUIStore();
       :value="tabStore.state.editTitle"
       class="mx-input !w-36 !py-1 text-xs"
       aria-label="Название вкладки"
-      @input="tabStore.updateEditTitle($event.target.value)"
+      @input="tabStore.updateEditTitle(($event.target as HTMLInputElement).value)"
       @keyup.enter="tabStore.finishEdit(tab)"
       @blur="tabStore.finishEdit(tab)"
       autofocus
@@ -30,7 +30,7 @@ const searchUI = useSearchUIStore();
       v-else
       type="button"
       class="flex max-w-[200px] items-center gap-2 px-2 py-1.5 text-[13px] font-medium"
-      :aria-current="tab.id === tabStore.state.activeTabId ? 'page' : undefined"
+      v-bind="tab.id === tabStore.state.activeTabId ? { 'aria-current': 'page' } : {}"
       :title="tab.title + ' · Двойной щелчок для переименования'"
       @click="tabStore.setActive(tab.id)"
       @dblclick="tabStore.startEdit(tab)"

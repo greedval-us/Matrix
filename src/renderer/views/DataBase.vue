@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { watch } from 'vue';
 import { RefreshCw } from 'lucide-vue-next';
 import { useDatabaseStore } from '../stores/uistore/databaseStoreUI';

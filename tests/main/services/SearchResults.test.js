@@ -4,7 +4,7 @@ import {
   groupSearchResults,
   getSearchSuggestions,
   buildResultNote,
-} from '../../../src/renderer/utils/searchResults.js';
+} from '../../../src/renderer/utils/searchResults.ts';
 
 test('source metadata arriving after records preserves records and readable source name', () => {
   const results = [

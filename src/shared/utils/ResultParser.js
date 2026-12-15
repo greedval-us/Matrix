@@ -1,46 +1,40 @@
+// @ts-check
+/** @typedef {import('../ipc/search').SearchItem} SearchItem */
+/** @typedef {ReturnType<ResultParser['parse']>} ParsedResult */
+
+/** @param {Record<string, string>} fields */
 export function visibleResultFields(fields = {}) {
+  /** @type {[string, string][]} */
   const visible = []
   for (const key of Object.keys(fields)) {
-    if (key.toLowerCase() !== 'id') visible.push([key, fields[key]])
+    if (key.toLowerCase() !== 'id') visible.push([key, /** @type {string} */ (fields[key])])
   }
   return visible
 }
 
+/** @param {[string, string][]} fields */
 export function createRecordFingerprint(fields = []) {
   return JSON.stringify(
     [...fields]
-      .map(([key, value]) => [String(key), String(value ?? '')])
+      .map(([key, value]) => /** @type {const} */ ([String(key), String(value ?? '')]))
       .sort(([left], [right]) => left.localeCompare(right))
   )
 }
 
 export class ResultParser {
-  constructor() {
-    this.handlers = {
-      object_data_base: this.parseObjectDataBase,
-      object_data: this.parseObjectData,
-      object_grouped: this.parseObjectGrouped,
-      object_add_search: this.parseObjectAddSearch
-    }
-  }
-
+  /** @param {SearchItem} item */
   parse(item) {
-
-    for (const key of Object.keys(this.handlers)) {
-      if (item[key]) {
-        return this.handlers[key].call(this, item[key], item.field_labels)
-      }
-    }
-
-    return { type: 'unknown', label: 'Неизвестно' }
+    if (item.object_data_base) return this.parseObjectDataBase(item.object_data_base, item.field_labels)
+    if (item.object_data) return this.parseObjectData(item.object_data)
+    if (item.object_grouped) return this.parseObjectGrouped(item.object_grouped)
+    if (item.object_add_search) return this.parseObjectAddSearch(item.object_add_search)
+    return /** @type {const} */ ({ type: 'unknown', label: 'Неизвестно' })
   }
 
-  // =====================
-  // Handlers
-  // =====================
+  /** @param {NonNullable<SearchItem['object_data_base']>} obj @param {SearchItem['field_labels']} fieldLabels */
   parseObjectDataBase(obj, fieldLabels) {
     return {
-      type: 'object_data_base',
+      type: /** @type {const} */ ('object_data_base'),
       source: obj.name_table,
       name: obj.name,
       type_sources: obj.type,
@@ -53,26 +47,29 @@ export class ResultParser {
     }
   }
 
+  /** @param {NonNullable<SearchItem['object_data']>} obj */
   parseObjectData(obj) {
     return {
-      type: 'object_data',
+      type: /** @type {const} */ ('object_data'),
       source: obj.source_name,
       fields: visibleResultFields(obj.fields)
     }
   }
 
+  /** @param {NonNullable<SearchItem['object_grouped']>} obj */
   parseObjectGrouped(obj) {
     return {
-      type: 'object_grouped',
+      type: /** @type {const} */ ('object_grouped'),
       label: 'Группировка',
       key: obj.key,
       items: obj.item
     }
   }
 
+  /** @param {NonNullable<SearchItem['object_add_search']>} obj */
   parseObjectAddSearch(obj) {
     return {
-      type: 'object_add_search',
+      type: /** @type {const} */ ('object_add_search'),
       label: 'Рекомендованный поиск',
       fields: obj.item
     }

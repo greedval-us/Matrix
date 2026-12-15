@@ -1,22 +1,24 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
-import { useSearchUIStore } from '../../stores/uistore/serchStoreUI.js';
+import { useSearchUIStore } from '../../stores/uistore/serchStoreUI.ts';
 import SearchSourceCard from './SearchSourceCard.vue';
+import { searchWindowStart, SHIFT_ROWS, WINDOW_ROWS } from '../../utils/searchWindow.ts';
 
-const WINDOW_ROWS = 36;
-const SHIFT_ROWS = 18;
+import type { SearchResultsState } from '../../composables/useSearchResults';
+import type { SearchSource } from '../../utils/searchResults';
+
 const BLOCK_ROWS = 6;
-const props = defineProps({
-  tabId: { type: Number, required: true },
-  state: { type: Object, required: true },
-  viewport: Object,
-});
+const props = defineProps<{
+  tabId: number;
+  state: SearchResultsState;
+  viewport: HTMLElement | null;
+}>();
 const searchUI = useSearchUIStore();
 const { largeResults, activeBase, fieldLabel, copyValue, copied } = props.state;
 const list = useTemplateRef('list');
 const before = useTemplateRef('before');
 const after = useTemplateRef('after');
-const windowRows = shallowRef([]);
+const windowRows = shallowRef<SearchSource['data']>([]);
 const start = shallowRef(0);
 const expanded = shallowRef(false);
 const busy = shallowRef(false);
@@ -39,22 +41,24 @@ const beforeAvailable = computed(() => start.value > 0);
 const afterAvailable = computed(() => start.value + windowRows.value.length < (source.value?.recordCount ?? 0));
 let request = 0;
 
-function visibleAnchor(direction) {
+function visibleAnchor(direction: number) {
   if (!props.viewport) return null;
   const bounds = props.viewport.getBoundingClientRect();
-  const cards = Array.from(list.value?.querySelectorAll('[data-position]') ?? []);
+  const cards = Array.from(list.value?.querySelectorAll<HTMLElement>('[data-position]') ?? []);
   const card = direction > 0
     ? cards.findLast(element => element.getBoundingClientRect().top < bounds.bottom)
     : cards.find(element => element.getBoundingClientRect().bottom > bounds.top);
   return card && { position: card.dataset.position, top: card.getBoundingClientRect().top };
 }
 
-async function load(nextStart, mode, direction = 0) {
+interface LoadOptions { direction?: number; position?: number | null; scrollToStart?: boolean }
+
+async function load(nextStart: number, { direction = 0, position = null, scrollToStart = false }: LoadOptions = {}) {
   const token = largeResults.value?.token;
   const key = source.value?.source;
   if (!token || !key) return;
   const current = ++request;
-  const anchor = mode === 'shift' ? visibleAnchor(direction) : null;
+  const anchor = direction ? visibleAnchor(direction) : null;
   busy.value = true;
   error.value = '';
   try {
@@ -68,30 +72,33 @@ async function load(nextStart, mode, direction = 0) {
       const card = list.value?.querySelector(`[data-position="${anchor.position}"]`);
       if (card) props.viewport.scrollTop += card.getBoundingClientRect().top - anchor.top;
       else list.value?.scrollIntoView({ block: direction > 0 ? 'start' : 'end' });
-    } else if (mode === 'jump') {
+    } else if (position !== null) {
+      list.value?.querySelector(`[data-record-number="${position}"]`)?.scrollIntoView({ block: 'start' });
+    } else if (scrollToStart) {
       list.value?.scrollIntoView({ block: 'start' });
     }
   } catch (failure) {
-    if (current === request) error.value = failure?.message || 'Не удалось прочитать результаты';
+    if (current === request) error.value = failure instanceof Error && failure.message || 'Не удалось прочитать результаты';
   } finally {
     if (current === request) busy.value = false;
   }
 }
 
-function shift(direction) {
+function shift(direction: number) {
   if (busy.value || error.value) return;
   const nextStart = Math.max(0, start.value + direction * SHIFT_ROWS);
-  if (nextStart !== start.value) void load(nextStart, 'shift', direction);
+  if (nextStart !== start.value) void load(nextStart, { direction });
 }
 
 function jumpToRecord() {
+  if (!source.value) return;
   const position = Number(jump.value);
-  if (!Number.isSafeInteger(position) || position < 1 || position > source.value.recordCount) return;
-  void load(position - 1, 'jump');
+  const offset = searchWindowStart(position, source.value.recordCount);
+  if (offset !== null) void load(offset, { position });
 }
 
 function showSource() {
-  void nextTick(() => load(0, 'jump'));
+  void nextTick(() => load(0, { scrollToStart: true }));
 }
 
 watch([() => largeResults.value?.token, () => source.value?.source], ([token, key]) => {
@@ -106,14 +113,16 @@ watch([() => largeResults.value?.token, () => source.value?.source], ([token, ke
 }, { immediate: true });
 
 watch([() => source.value?.recordCount, busy], ([count, isBusy]) => {
-  if (!isBusy && !error.value && windowRows.value.length < Math.min(WINDOW_ROWS, count - start.value)) {
+  if (!isBusy && !error.value && windowRows.value.length < Math.min(WINDOW_ROWS, (count ?? 0) - start.value)) {
     void load(start.value);
   }
 });
 
 watch([() => props.viewport, before, after, busy], ([viewport, previous, next, isBusy], _, cleanup) => {
   if (!viewport || isBusy || typeof IntersectionObserver !== 'function') return;
+  const revision = request;
   const observer = new IntersectionObserver(entries => {
+    if (revision !== request) return;
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       shift(entry.target === previous ? -1 : 1);

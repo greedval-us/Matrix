@@ -1,7 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { Download, LoaderCircle, Check } from 'lucide-vue-next';
-import { useAppUpdates } from '../../composables/useAppUpdates.js';
+import { useAppUpdates } from '../../composables/useAppUpdates.ts';
 import { finishDialogLeave } from '../ui/AppDialog.vue';
 import AppUpdateDialog from './AppUpdateDialog.vue';
 

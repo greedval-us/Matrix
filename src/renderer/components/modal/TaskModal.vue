@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue';
 import { useTasksStore } from '../../stores/tasksStore';
 import { useModalsStore } from '../../stores/modals';
@@ -17,7 +17,7 @@ async function save() {
     await tasks.addTask(title.value.trim(), description.value);
     modals.closeTaskModal();
   } catch (reason) {
-    error.value = reason?.message || 'Не удалось сохранить задачу';
+    error.value = reason instanceof Error && reason.message ? reason.message : 'Не удалось сохранить задачу';
   } finally {
     saving.value = false;
   }

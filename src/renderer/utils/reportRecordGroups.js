@@ -10,7 +10,11 @@ function canonicalValue(value) {
   return [typeof value, String(value)];
 }
 
-/** Group only identical complete field bundles, preserving each record's relationships. */
+/**
+ * Group only identical complete field bundles, preserving each record's relationships.
+ * @param {import('../services/report/reportTypes').Report['records']} [records]
+ * @returns {{fields: import('../services/report/reportTypes').FieldPair[], sources: string[]}[]}
+ */
 export function groupReportRecords(records = []) {
   const groups = new Map();
 

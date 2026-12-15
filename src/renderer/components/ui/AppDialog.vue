@@ -1,7 +1,8 @@
-<script>
-const dialogOpeners = new WeakMap();
+<script lang="ts">
+const dialogOpeners = new WeakMap<HTMLDialogElement, HTMLElement>();
 
-export function finishDialogLeave(element) {
+export function finishDialogLeave(element: Element) {
+  if (!(element instanceof HTMLDialogElement)) return;
   const opener = dialogOpeners.get(element);
   dialogOpeners.delete(element);
   element.close();
@@ -12,15 +13,17 @@ export function finishDialogLeave(element) {
 }
 </script>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, useId } from 'vue';
 import { X } from 'lucide-vue-next';
 const props = defineProps({ title: { type: String, required: true }, busy: { type: Boolean, default: false } });
-const emit = defineEmits(['close']);
-const dialog = ref(null);
+const emit = defineEmits<{ close: [] }>();
+const dialog = ref<HTMLDialogElement | null>(null);
 const titleId = useId();
 onMounted(() => {
-  dialogOpeners.set(dialog.value, document.activeElement);
+  if (!dialog.value) return;
+  const opener = document.activeElement;
+  if (opener instanceof HTMLElement) dialogOpeners.set(dialog.value, opener);
   dialog.value.showModal();
 });
 </script>

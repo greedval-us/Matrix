@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRecordsState, createRecordsWorkflow } from '../../../src/renderer/services/records/recordsWorkflow.js';
-import { RecordsService } from '../../../src/renderer/services/RecordsService.js';
+import { createRecordsState, createRecordsWorkflow } from '../../../src/renderer/services/records/recordsWorkflow.ts';
+import { RecordsService } from '../../../src/renderer/services/RecordsService.ts';
 
 const row = { id: '90071992547409931', values: { date: '2026-11-05', fio: 'Иванов', initiator: 'Инициатор', note: 'Заметка' }, files: [] };
 const page = (rows = [row], total = rows.length) => ({ rows, total, columns: [{ key: 'fio', sortable: true }] });
@@ -12,6 +12,48 @@ function setup(overrides = {}) {
   service.readPage = async request => ({ capabilities: await service.getCapabilities(), page: await service.list(request) });
   return { state, service, actions: createRecordsWorkflow({ state, service, now: () => new Date(2026, 0, 2, 0, 1) }) };
 }
+
+test('opening another action cannot replace a draft or an existing confirmation', async () => {
+  const { state, actions } = setup();
+  await actions.initialize();
+  actions.requestEdit(row);
+  actions.setEditorValue('note', 'Несохранённое');
+  actions.requestCreate();
+  actions.requestEdit({ ...row, id: '2' });
+  assert.equal(state.editor.rowId, row.id);
+  assert.equal(state.editor.values.note, 'Несохранённое');
+  actions.closeEditor();
+  const first = { row, file: { id: 'A' } };
+  actions.requestRemove(first);
+  actions.requestRemove({ row, file: { id: 'B' } });
+  assert.equal(state.deleteTarget, first);
+});
+
+test('editing sends only changed fields with their original values even after a refresh', async () => {
+  let received;
+  const { state, actions, service } = setup({ updateRecord: async request => { received = request; return row; } });
+  await actions.initialize();
+  actions.requestEdit(state.rows[0]);
+  actions.setEditorValue('note', '');
+  actions.setEditorValue('executor', 'Новый');
+  actions.setEditorValue('fio', 'Временное');
+  actions.setEditorValue('fio', row.values.fio);
+  service.list = async () => page([{ ...row, values: { ...row.values, note: 'Параллельная правка' } }]);
+  await actions.refresh();
+  await actions.saveRecord();
+  assert.deepEqual(received, { rowId: row.id, values: { note: '', executor: 'Новый' },
+    expectedValues: { note: 'Заметка', executor: '' } });
+});
+
+test('an unchanged editor closes without issuing an update', async () => {
+  let writes = 0;
+  const { state, actions } = setup({ updateRecord: async () => { writes++; return row; } });
+  await actions.initialize();
+  actions.requestEdit(row);
+  await actions.saveRecord();
+  assert.equal(writes, 0);
+  assert.equal(state.editor, null);
+});
 
 test('new record defaults to local calendar today and validation keeps entered values', async () => {
   let calls = 0;
@@ -51,6 +93,7 @@ test('pending upload blocks saving its row until the shared row lock is released
   });
   await actions.initialize();
   actions.requestEdit(row);
+  actions.setEditorValue('note', 'Правка');
   const uploading = actions.upload(row);
   await actions.saveRecord();
   assert.equal(updates, 0);
@@ -77,6 +120,7 @@ test('disposal prevents concurrent list, record and attachment completions from 
   });
   await actions.initialize();
   actions.requestEdit(row);
+  actions.setEditorValue('fio', 'Правка');
   const saving = actions.saveRecord();
   const uploading = actions.upload(otherRow);
   const refreshing = actions.refresh();
@@ -133,7 +177,8 @@ test('confirmed deletion preserves success on refresh failure and moves off empt
 test('late refresh after successful save cannot close a newly opened editor', async () => {
   const refresh = deferred(); let lists = 0;
   const { state, actions } = setup({ list: () => ++lists === 1 ? page() : refresh.promise, updateRecord: async () => row });
-  await actions.initialize(); actions.requestEdit(row); const save = actions.saveRecord(); await Promise.resolve(); await Promise.resolve();
+  await actions.initialize(); actions.requestEdit(row); actions.setEditorValue('note', 'Правка');
+  const save = actions.saveRecord(); await Promise.resolve(); await Promise.resolve();
   actions.requestCreate(); const newer = state.editor;
   refresh.resolve(page()); await save;
   assert.equal(state.editor, newer); assert.equal(state.editor.mode, 'create');

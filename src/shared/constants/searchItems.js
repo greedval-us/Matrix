@@ -1,3 +1,6 @@
+// @ts-check
+/** @typedef {import('../ipc/search').SearchField} SearchField */
+/** @type {[SearchField, string, string, string, RegExp][]} */
 const definitions = [
   ["fio", "ФИО", "^[A-Za-zА-Яа-яЁё-]+(?:\\s+[A-Za-zА-Яа-яЁё-]+)*$", "Иванов Иван Иванович", /^[A-Za-zА-Яа-яЁё\s?%-]+$/],
   ["date_of_birth", "Дата рождения", "^(0?[1-9]|[12][0-9]|3[01])\\.(0?[1-9]|1[0-2])\\.(19\\d{2}|20[0-3]\\d|2040)$", "31.12.1990", /^[0-9.?%]+$/],
@@ -16,13 +19,16 @@ const definitions = [
 ];
 export const DEFAULT_SEARCH_FIELD = 'number';
 export const MIN_WILDCARD_LITERAL_LENGTH = 3;
+/** @param {{ number?: string }} query */
 export function isDiskSearchQuery(query) {
   return /^[0-9]{4,5}%$/u.test(String(query?.number ?? '').trim());
 }
 export const SEARCH_FIELDS = Object.freeze(definitions.map(([type, label, pattern, placeholder, wildcardPattern]) => Object.freeze({ type, label, pattern, placeholder, wildcardPattern })));
 export const SEARCH_FIELD_IDS = Object.freeze(SEARCH_FIELDS.map(({ type }) => type));
 export const PRIMARY_SEARCH_FIELD_IDS = Object.freeze(['fio', 'date_of_birth', 'number', 'mail']);
+/** @type {Map<string, typeof SEARCH_FIELDS[number]>} */
 const fieldsByType = new Map(SEARCH_FIELDS.map((field) => [field.type, field]));
+/** @param {string} type */
 export const getSearchField = (type) => fieldsByType.get(type);
 // Preserve the existing pattern/placeholder lookup contract.
 export const defaultPatterns = Object.freeze(Object.fromEntries(SEARCH_FIELDS.map(({ type, pattern }) => [type, pattern])));

@@ -1,12 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Search, Square, Download, LoaderCircle, FileText } from 'lucide-vue-next';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
-import { exportSearchResults } from '../../services/export/exportFormats.js';
-const props = defineProps({ tabId: { type: Number, required: true } });
+import { exportSearchResults, type EXPORT_FORMATS } from '../../services/export/exportFormats.js';
+const props = defineProps<{ tabId: number }>();
 const searchUI = useSearchUIStore();
 const exporting = ref(false);
-const exportFormat = ref('csv');
+type Format = typeof EXPORT_FORMATS[number]['id'];
+const exportFormat = ref<Format>('csv');
 const exportError = ref('');
 const fields = computed(() => searchUI.getSelectedFields(props.tabId));
 const loading = computed(() => searchUI.getLoading(props.tabId));
@@ -19,8 +20,9 @@ const hasSearchValue = computed(() =>
   Object.values(fields.value).some((field) => String(field?.value || '').trim()),
 );
 const hasRecords = computed(() => largeResults.value ? largeResults.value.recordCount > 0 : results.value.some((item) => item.type === 'object_data'));
-const activeFormat = computed({
-  get: () => largeResults.value && !['csv', 'txt'].includes(exportFormat.value) ? 'csv' : exportFormat.value,
+const diskFormat = computed(() => exportFormat.value === 'txt' ? 'txt' : 'csv');
+const activeFormat = computed<Format>({
+  get: () => largeResults.value ? diskFormat.value : exportFormat.value,
   set: value => { exportFormat.value = value; },
 });
 async function handleExport() {
@@ -28,12 +30,12 @@ async function handleExport() {
   exporting.value = true;
   try {
     if (largeResults.value) {
-      await searchUI.exportLargeResults(props.tabId, largeResults.value.token, activeFormat.value);
+      await searchUI.exportLargeResults(props.tabId, largeResults.value.token, diskFormat.value);
       return;
     }
     await exportSearchResults(results.value, exportFormat.value);
   } catch (error) {
-    exportError.value = error?.message || 'Не удалось сохранить файл';
+    exportError.value = error instanceof Error && error.message || 'Не удалось сохранить файл';
   } finally {
     exporting.value = false;
   }
@@ -67,7 +69,7 @@ function handleSearch() {
     <button
       type="button"
       class="mx-button report-start-action w-full !py-3"
-      :disabled="!canCollectReport || loading || reportLoading || reportState?.saving"
+      :disabled="!canCollectReport || loading || reportLoading || Boolean(reportState?.saving)"
       @click="searchUI.collectReport(tabId)"
     >
       <LoaderCircle v-if="reportLoading" aria-hidden="true" class="h-4 w-4 animate-spin" />

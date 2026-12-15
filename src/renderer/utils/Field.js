@@ -1,6 +1,8 @@
+// @ts-check
 import { getSearchField, MIN_WILDCARD_LITERAL_LENGTH } from '../../shared/constants/searchItems.js'
 
 export class Field {
+  /** @param {import('../../shared/ipc/search').SearchField} type */
   constructor(type, value = '', pattern = '') {
     this.type = type
     this.value = value
@@ -26,6 +28,7 @@ export class Field {
     return this.valid
   }
 
+  /** @param {string} val */
   setValue(val) {
     this.value = String(val ?? '')
     this.sanitize()

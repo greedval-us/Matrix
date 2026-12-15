@@ -1,6 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { placeReportGraphLabels, routeReportGraphEdge } from '../../../src/renderer/utils/reportGraphLabels.js';
+import { placeGraphAnnotations } from '../../../src/renderer/utils/reportGraphAnnotations.ts';
+
+test('dense overview shares a source badge, while selection reserves it for the active edge', () => {
+  const size = { width: 600, height: 400 };
+  const nodes = [1, 2, 3, 4].map(id => ({
+    id, x: id % 2 ? 80 : 520, y: id <= 2 ? 100 : 300, width: 70, height: 20, priority: 1,
+  }));
+  const edges = [0, 2].map(i => ({
+    id: String(i), from: i + 1, to: i + 2, start: nodes[i], end: nodes[i + 1],
+    x: 300, y: nodes[i].y, length: 440, sourceGroup: 'A', sourceCount: 1,
+    captions: [{ text: 'Archive', width: 88 }], active: false,
+  }));
+  const overview = placeGraphAnnotations(nodes, edges, size, { dense: true, overview: true, hasSelection: false });
+  assert.equal(overview.get('0').caption.text, 'Archive');
+  assert.equal(overview.has('2'), false);
+  edges[1].active = true;
+  const selected = placeGraphAnnotations(nodes, edges, size, { dense: true, overview: true, hasSelection: true });
+  assert.equal(selected.has('0'), false);
+  assert.equal(selected.get('2').caption.text, 'Archive');
+  for (const { id } of nodes) assert.deepEqual(selected.get(id), overview.get(id));
+});
+
+test('a loop puts its source above the node and its value below', () => {
+  const node = { id: 1, x: 160, y: 120, width: 90, height: 19, priority: 0 };
+  const loop = { id: 'loop', from: 1, to: 1, start: node, end: node, length: 0,
+    x: node.x, y: node.y - 46, sourceGroup: 'A', sourceCount: 1,
+    captions: [{ text: 'Archive', width: 80 }], active: true };
+  const positions = placeGraphAnnotations([node], [loop], { width: 340, height: 240 },
+    { dense: false, overview: false, hasSelection: true });
+  assert.ok(positions.get(1).y > node.y);
+  assert.ok(positions.get('loop').y < node.y);
+});
 
 test('graph labels prefer their earliest free positions in priority order', () => {
   const labels = placeReportGraphLabels([

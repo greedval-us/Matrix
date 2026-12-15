@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
-import { useTabStore } from '../../../src/renderer/stores/tabStore.js';
-import { useSearchUIStore } from '../../../src/renderer/stores/uistore/serchStoreUI.js';
+import { useTabStore } from '../../../src/renderer/stores/tabStore.ts';
+import { useSearchUIStore } from '../../../src/renderer/stores/uistore/serchStoreUI.ts';
 
 function setup(api = {}) {
   globalThis.window = {
@@ -24,6 +24,25 @@ function setup(api = {}) {
   search.setFieldValue(id, 'number', '70000000000');
   return { tabs, id, search };
 }
+
+test('cancelling during disk cleanup never opens a new search session', async () => {
+  const cleanup = Promise.withResolvers();
+  let opened = 0;
+  const { search, id, tabs } = setup({
+    clearResults: () => cleanup.promise,
+    createClient: async () => { opened++; return {}; },
+  });
+  tabs.getSearchState(id).largeResults = { token: 'previous' };
+  const running = search.search(id);
+  search.cancelSearch(id);
+  cleanup.resolve();
+  await running;
+  assert.equal(opened, 0);
+  assert.equal(search.getLoading(id), false);
+  assert.equal(search.getMeta(id).cancelled, true);
+  await search.search(id);
+  assert.equal(opened, 1);
+});
 
 test('stopping while client connects prevents sending a query and cleans up the client', async () => {
   let connected;

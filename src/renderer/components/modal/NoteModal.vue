@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue';
 import { useNotesStore } from '../../stores/notesStore';
 import { useModalsStore } from '../../stores/modals';
@@ -17,7 +17,7 @@ async function save() {
     await notes.addNote('<p class="whitespace-pre-wrap">' + escapeHtml(text.value) + '</p>');
     modals.closeNoteModal();
   } catch (reason) {
-    error.value = reason?.message || 'Не удалось сохранить заметку';
+    error.value = reason instanceof Error && reason.message ? reason.message : 'Не удалось сохранить заметку';
   } finally {
     saving.value = false;
   }

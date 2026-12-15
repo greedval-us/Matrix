@@ -16,6 +16,8 @@ These shapes describe the client boundary. The adapter translates the separate p
 
 The table calls `readPage(request)`. Each read checks the current capabilities and requests rows over the same authenticated connection. The response includes the capabilities and the page, or a message when an authorized list request fails. Revoking list access clears the displayed rows.
 
+`readPage` sets `omit_files` on the wire. A row with deferred attachments has `fileCount > 0` and `files: []`. Expanding it calls `listFiles` once for that row. Success replaces the array and clears `fileCount`, even if the last file was removed in the meantime. A failed request can be retried. A late response cannot update a replacement row with the same ID. Rows without files need no second request. The standalone `list` call and older servers return inline metadata.
+
 ```js
 // getCapabilities()
 {
@@ -59,14 +61,23 @@ Explicit `columns` are preferred, especially for empty pages. If omitted, the re
 ```js
 // Renderer bridge: no local paths
 createRecord({ values }) // -> confirmed server row
-updateRecord({ rowId, values }) // -> confirmed server row
+updateRecord({ rowId, values, expectedValues }) // -> confirmed server row
 deleteRecord({ rowId }) // -> { deleted: true }
+listFiles({ rowId }) // -> metadata[]
 uploadFiles({ rowId }) // -> { cancelled: true, files: [] } or { cancelled: false, files: [metadata] }
 downloadFile({ rowId, fileId }) // -> { cancelled: true, saved: false } or { cancelled: false, saved: true }
 removeFile({ rowId, fileId }) // -> { removed: true } after confirmed removal
 ```
 
+Legacy repositories may omit `size` and `mimeType` on attachments. The renderer distinguishes unknown size from zero bytes and defaults a missing MIME type to an empty string. An explicit `removed: false` result fails the request.
+
 Cancellation is a normal outcome and does not show a success message. A failed deletion leaves the file visible and keeps the confirmation dialog open. Pending operations prevent duplicate actions on that row. Searches ignore late responses from previous requests; leaving the page also invalidates outstanding UI updates. Confirmed upload/removal is reflected locally even if the subsequent list refresh fails.
+
+## Concurrent edits
+
+The editor snapshots display values when it opens. Saving sends only changed fields in `values` and their original strings in `expectedValues`. Clearing a field sends an empty string. Reverting every change closes the editor without a write. A table refresh never replaces an open editor's snapshot.
+
+The adapter maps `expectedValues` to `UpdateRequest.expected_values`. A server conflict (`ABORTED`) keeps the form open with the draft intact. Copy the draft before closing the form, refresh the table and reapply the intended changes. Deploy the server first. Older servers ignore the new field and cannot detect a conflicting write to the same field.
 
 ## Server connection and permissions
 

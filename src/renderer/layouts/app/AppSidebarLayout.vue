@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { useTemplateRef } from 'vue';
 import Sidebar from '../../components/AppSidebar.vue';
 import NoteModal from '../../components/modal/NoteModal.vue';
@@ -6,7 +6,7 @@ import TaskModal from '../../components/modal/TaskModal.vue';
 import { finishDialogLeave } from '../../components/ui/AppDialog.vue';
 import { useModalsStore } from '../../stores/modals';
 
-const mainContent = useTemplateRef('mainContent');
+const mainContent = useTemplateRef<HTMLElement>('mainContent');
 const modalsStore = useModalsStore();
 </script>
 
@@ -23,7 +23,7 @@ const modalsStore = useModalsStore();
       class="min-h-0 min-w-0 flex-1 overflow-auto"
     >
       <router-view v-slot="{ Component, route: currentRoute }">
-        <Transition name="page" mode="out-in" @before-enter="mainContent.scrollTop = 0">
+        <Transition name="page" mode="out-in" @before-enter="mainContent && (mainContent.scrollTop = 0)">
           <component :is="Component" :key="currentRoute.path" />
         </Transition>
       </router-view>

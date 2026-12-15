@@ -1,19 +1,20 @@
-<script setup>
+<script setup lang="ts">
+import type { Column, RecordsState } from '../../services/records/recordsTypes';
 import { computed, useId } from 'vue';
 import { ArrowDown, ArrowUp, ListFilter, Plus, RefreshCw, Search, X } from 'lucide-vue-next';
 import { RECORDS_QUERY_MAX_LENGTH } from '../../../shared/constants/records.js';
 
-const props = defineProps({
-  query: { type: String, default: '' },
-  loading: { type: Boolean, default: false },
-  available: { type: Boolean, default: false },
-  canCreate: { type: Boolean, default: false },
-  canFilter: { type: Boolean, default: false },
-  activeFilterCount: { type: Number, default: 0 },
-  columns: { type: Array, default: () => [] },
-  sort: { type: Object, default: null },
-});
-const emit = defineEmits(['query', 'sort', 'refresh', 'create', 'filters']);
+const props = withDefaults(defineProps<{
+  query?: string;
+  loading?: boolean;
+  available?: boolean;
+  canCreate?: boolean;
+  canFilter?: boolean;
+  activeFilterCount?: number;
+  columns?: Column[];
+  sort?: RecordsState['sort'];
+}>(), { query: '', activeFilterCount: 0, columns: () => [], sort: null });
+const emit = defineEmits<{ query: [query: string]; sort: [key: string]; refresh: []; create: []; filters: [] }>();
 const queryId = useId();
 const sortableColumns = computed(() => props.columns.filter(column => column.sortable !== false));
 </script>
@@ -32,7 +33,7 @@ const sortableColumns = computed(() => props.columns.filter(column => column.sor
         autocomplete="off"
         class="mx-input records-search-input"
         placeholder="Поиск по таблице"
-        @input="emit('query', $event.target.value)"
+        @input="emit('query', ($event.target as HTMLInputElement).value)"
       />
       <button
         v-if="query"
@@ -51,13 +52,13 @@ const sortableColumns = computed(() => props.columns.filter(column => column.sor
     </button>
     <div v-if="sortableColumns.length" class="records-sort-control">
       <select class="mx-input records-sort-select" aria-label="Поле сортировки" :value="sort?.key ?? ''"
-        :disabled="loading" @change="emit('sort', $event.target.value)">
+        :disabled="loading" @change="emit('sort', ($event.target as HTMLSelectElement).value)">
         <option value="" disabled>Сортировка</option>
         <option v-for="column in sortableColumns" :key="column.key" :value="column.key">{{ column.label }}</option>
       </select>
       <button type="button" class="mx-icon-button mx-icon-button-compact" :disabled="loading || !sort"
         aria-label="Изменить направление сортировки" :title="sort?.direction === 'desc' ? 'По убыванию' : 'По возрастанию'"
-        @click="emit('sort', sort.key)">
+        @click="sort && emit('sort', sort.key)">
         <component :is="sort?.direction === 'desc' ? ArrowDown : ArrowUp" aria-hidden="true" class="h-4 w-4" />
       </button>
     </div>

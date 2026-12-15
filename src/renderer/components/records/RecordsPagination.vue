@@ -1,15 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { computed, useId } from 'vue';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-vue-next';
 import { RECORDS_PAGE_SIZES } from '../../../shared/constants/records.js';
 
-const props = defineProps({
-  page: { type: Number, required: true },
-  pageSize: { type: Number, required: true },
-  total: { type: Number, required: true },
-  loading: { type: Boolean, default: false },
-});
-const emit = defineEmits(['page', 'pageSize']);
+const props = defineProps<{ page: number; pageSize: number; total: number; loading?: boolean }>();
+const emit = defineEmits<{ page: [page: number]; pageSize: [size: number] }>();
 const pageSizeId = useId();
 const pageCount = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)));
 const firstRecord = computed(() => props.total ? (props.page - 1) * props.pageSize + 1 : 0);
@@ -29,7 +24,7 @@ const numberFormat = new Intl.NumberFormat('ru-RU');
         :value="pageSize"
         :disabled="loading"
         class="mx-input records-page-select"
-        @change="emit('pageSize', Number($event.target.value))"
+        @change="emit('pageSize', Number(($event.target as HTMLSelectElement).value))"
       >
         <option v-for="size in RECORDS_PAGE_SIZES" :key="size" :value="size">{{ size }}</option>
       </select>

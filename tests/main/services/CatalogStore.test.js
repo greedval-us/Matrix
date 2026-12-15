@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
-import { useDatabaseStore } from '../../../src/renderer/stores/uistore/databaseStoreUI.js';
-import { useConnectionSettings } from '../../../src/renderer/composables/useConnectionSettings.js';
+import { useDatabaseStore } from '../../../src/renderer/stores/uistore/databaseStoreUI.ts';
+import { useConnectionSettings } from '../../../src/renderer/composables/useConnectionSettings.ts';
 
 test('saving connection settings invalidates cached sources and ignores outstanding replies from the old server', async () => {
   const requests = [];

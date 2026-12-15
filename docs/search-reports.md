@@ -32,7 +32,8 @@ The existing `StreamSearch` RPC determines which indexes are searched on the ser
 
 - `src/shared/constants/reportPolicy.js` owns excluded fields, supported identifier aliases and named collection limits.
 - `src/shared/utils/reportIdentifiers.js` normalizes and validates exact identifiers using shared search descriptors.
-- `src/renderer/services/report/collectReport.js` is a pure collection workflow with injected search, cancellation and progress callbacks. It owns the queue, deduplication, provenance and completeness checks.
+- `src/renderer/services/report/collectReport.ts` orchestrates injected search, cancellation, limits and completeness checks. Only the running query accepts chunks. Late callbacks cannot extend the queue or change a finished report.
+- `ReportIdentifiers` in `reportIdentifiers.ts` queues each normalized identifier once and retains its sources. `reportAccumulator.ts` merges records and aggregates, tracks provenance and updates `reportGraph.ts`. These modules have no desktop or UI dependencies.
 - `ReportService.js` owns an isolated transport session and its cleanup. It requests the supported result limit and provides native DOCX saving through the existing file bridge.
 - `batchReportRunner.js` owns sequencing and per-seed output; stores own reactive state, tab lifetime and user feedback.
 - `reportExport.js` builds a self-contained Word package from the report DTO. It has no dialogs, transport or filesystem access. It uses the existing ZIP implementation shipped with `xlsx`.

@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { Plus } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -10,7 +10,7 @@ import SearchTabPanel from '../components/panel/SearchTabPanel.vue';
 const tabStore = useTabStore();
 const searchUI = useSearchUIStore();
 const route = useRoute();
-const tabsContainer = ref(null);
+const tabsContainer = ref<HTMLElement | null>(null);
 if (!tabStore.state.tabs.length) tabStore.addTab();
 
 watch([tabsContainer, () => tabStore.state.activeTabId], ([container]) => {
@@ -20,13 +20,10 @@ watch([tabsContainer, () => tabStore.state.activeTabId], ([container]) => {
 watch(
   () => [route.query.key, route.query.value],
   ([key, value]) => {
-    if (
-      typeof key === 'string' &&
-      typeof value === 'string' &&
-      searchUI.icons.some((item) => item.type === key)
-    ) {
+    const field = searchUI.icons.find(item => item.type === key);
+    if (field && typeof value === 'string') {
       const id = tabStore.addTab();
-      searchUI.quickSearch(id, { [key]: { key, value } });
+      searchUI.quickSearch(id, { [field.type]: { key: field.type, value } });
     }
   },
   { immediate: true },

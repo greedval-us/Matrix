@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+    "paths": { "@/*": ["./src/*"] },
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/**/*.ts", "tests/types/**/*.ts",
+    "src/renderer/utils/searchCoverage.js", "src/renderer/utils/records.js",
+    "src/shared/constants/controlRecord.js", "src/shared/recordsCapabilities.js", "src/shared/recordUpdate.js",
+    "src/main/preload.js", "src/main/services/search/*.js", "src/main/ipc/*Handler.js",
+    "src/main/services/RecordsService.js", "src/main/services/files/*.js",
+    "src/main/services/records/recordsProtocol.js",
+    "src/main/services/records/recordsPayload.js", "src/main/services/records/recordsLocalFiles.js",
+    "src/renderer/**/*.vue"
+  ]
+}

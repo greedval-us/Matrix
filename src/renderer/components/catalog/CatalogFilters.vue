@@ -1,13 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { formatResultCount } from '../../constants/resultPresentation.js';
-defineProps({
-  types: { type: Array, required: true },
-  selectedType: { type: String, required: true },
-  rowCount: { type: Number, required: true },
-  recordCount: { type: Number, required: true },
-  showTotals: { type: Boolean, default: true },
-});
-const emit = defineEmits(['filter']);
+withDefaults(defineProps<{
+  types: string[];
+  selectedType: string;
+  rowCount: number;
+  recordCount: number;
+  showTotals?: boolean;
+}>(), { showTotals: true });
+const emit = defineEmits<{ filter: [type: string] }>();
 </script>
 
 <template>
@@ -15,7 +15,7 @@ const emit = defineEmits(['filter']);
     <label class="flex max-w-full items-center gap-3 text-sm">
       <span class="shrink-0 font-medium text-matrix-secondary">Тип источника</span>
       <select :value="selectedType" class="mx-input !min-h-9 !w-auto max-w-full !py-1.5"
-        @change="emit('filter', $event.target.value)">
+        @change="emit('filter', ($event.target as HTMLSelectElement).value)">
         <option v-for="type in types" :key="type">{{ type }}</option>
       </select>
     </label>

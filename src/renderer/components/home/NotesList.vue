@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { Trash2, Plus } from 'lucide-vue-next';
 import { useNotesStore } from '../../stores/notesStore';
 import { useModalsStore } from '../../stores/modals';

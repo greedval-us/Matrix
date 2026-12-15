@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref, useId, watch } from 'vue';
 import { Info } from 'lucide-vue-next';
 defineProps({ tooltip: { type: String, required: true } });
@@ -15,12 +15,12 @@ function toggle() {
   open.value = true;
   pinned = true;
 }
-function leave(event) {
-  if (!event.currentTarget.contains(document.activeElement)) close();
+function leave(event: Event) {
+  if (event.currentTarget instanceof Node && !event.currentTarget.contains(document.activeElement)) close();
 }
 watch(open, (visible, _, cleanup) => {
   if (!visible) return;
-  function onKey(event) {
+  function onKey(event: KeyboardEvent) {
     if (event.key === 'Escape') close();
   }
   document.addEventListener('keydown', onKey);
@@ -35,7 +35,7 @@ watch(open, (visible, _, cleanup) => {
       class="mx-icon-button mx-icon-button-compact"
       aria-label="Подсказка по формату"
       :aria-expanded="open"
-      :aria-describedby="open ? tooltipId : undefined"
+      v-bind="open ? { 'aria-describedby': tooltipId } : {}"
       @click="toggle"
       @focus="open = true"
       @blur="close"

@@ -1,18 +1,19 @@
-<script setup>
+<script setup lang="ts">
+import type { SearchMeta } from '../../../shared/ipc/search';
 import { LoaderCircle, Database, AlertTriangle } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { formatResultCount } from '../../constants/resultPresentation.js';
 import { describeSearchCoverage, getSearchCoverage } from '../../utils/searchCoverage.js';
-const props = defineProps({
-  hasSearched: Boolean,
-  loading: Boolean,
-  meta: { type: Object, default: null },
-  error: { type: String, default: '' },
-  received: { type: Number, default: 0 },
-  recordCount: { type: Number, default: 0 },
-  largeResults: Boolean,
-});
-const emit = defineEmits(['retry']);
+const props = withDefaults(defineProps<{
+  hasSearched?: boolean;
+  loading?: boolean;
+  meta?: SearchMeta | null;
+  error?: string;
+  received?: number;
+  recordCount?: number;
+  largeResults?: boolean;
+}>(), { meta: null, error: '', received: 0, recordCount: 0 });
+const emit = defineEmits<{ retry: [] }>();
 const coverage = computed(() => getSearchCoverage(props.meta));
 const notice = computed(() => props.meta && !props.meta.cancelled && !props.loading
   ? describeSearchCoverage(coverage.value) : '');

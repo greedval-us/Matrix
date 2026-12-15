@@ -28,6 +28,18 @@ test('main validates control writes and returns confirmed rows without exposing 
   assert.equal(calls.length, 3);
 })
 
+test('main rejects mismatched original fields before passing a conditional edit to the repository', async () => {
+  let writes = 0;
+  const service = new RecordsService({ repository: {
+    getCapabilities: async () => capabilities,
+    updateRecord: async () => { writes++; return row; },
+  } });
+  for (const expectedValues of [{}, { fio: 'old' }, { note: '', fio: '' }, { note: 42 }, null]) {
+    await assert.rejects(service.updateRecord({ rowId: row.id, values: { note: 'new' }, expectedValues }));
+  }
+  assert.equal(writes, 0);
+});
+
 test('main refuses missing capabilities and unconfirmed deletion', async () => {
   const forbidden = new RecordsService({ repository: { getCapabilities: async () => ({ available: true, list: true }), createRecord: () => assert.fail('must not write') } });
   await assert.rejects(forbidden.createRecord({ values: {} }), /недоступ/i);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RecordsService as MainRecordsService } from '../../../src/main/services/RecordsService.js';
-import { RecordsService as RendererRecordsService } from '../../../src/renderer/services/RecordsService.js';
+import { RecordsService as RendererRecordsService } from '../../../src/renderer/services/RecordsService.ts';
 
 const services = {
   main: value => new MainRecordsService({ repository: { getCapabilities: async () => value } }),

@@ -1,23 +1,24 @@
-<script setup>
+<script setup lang="ts">
+import type { Attachment, FileTarget, Row, RecordsState } from '../../services/records/recordsTypes';
 import { computed } from 'vue';
 import { Download, File, Loader2, Plus, Trash2 } from 'lucide-vue-next';
 import { attachmentOperationKey, formatAttachmentSize } from '../../utils/records.js';
 
-const props = defineProps({
-  row: { type: Object, required: true },
-  capabilities: { type: Object, default: () => ({}) },
-  pending: { type: Boolean, default: false },
-  pendingFiles: { type: Array, default: () => [] },
-});
-const emit = defineEmits(['upload', 'download', 'remove']);
+const props = withDefaults(defineProps<{
+  row: Row;
+  capabilities?: Partial<RecordsState['capabilities']>;
+  pending?: boolean;
+  pendingFiles?: string[];
+}>(), { capabilities: () => ({}), pendingFiles: () => [] });
+const emit = defineEmits<{ upload: [row: Row]; download: [target: FileTarget]; remove: [target: FileTarget] }>();
 const files = computed(() => props.row.files || []);
 const pendingFileKeys = computed(() => new Set(props.pendingFiles));
 
-function isFilePending(file) {
+function isFilePending(file: Attachment) {
   return pendingFileKeys.value.has(attachmentOperationKey(props.row.id, file.id));
 }
 
-function actionLabel(action, file) {
+function actionLabel(action: string, file: Attachment) {
   return `${action} файл «${file.name}» из записи ${props.row.id}`;
 }
 </script>

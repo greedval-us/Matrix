@@ -4,7 +4,7 @@ import { access } from 'node:fs/promises';
 import test from 'node:test';
 import { SearchHandler } from '../../../src/main/ipc/SearchHandler.js';
 import { SearchResultSpool } from '../../../src/main/services/SearchResultSpool.js';
-import { SearchService } from '../../../src/renderer/services/SearchService.js';
+import { SearchService } from '../../../src/renderer/services/SearchService.ts';
 import { IPC_CHANNELS } from '../../../src/shared/constants/ipcChannels.js';
 import log from '../../../src/main/utils/logger.js';
 

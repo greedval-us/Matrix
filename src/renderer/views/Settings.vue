@@ -1,10 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted } from 'vue';
 import { ShieldCheck, ShieldAlert, Wifi, RefreshCw, Check } from 'lucide-vue-next';
 import PageHeading from '../components/ui/PageHeading.vue';
 import AppUpdateSettings from '../components/updates/AppUpdateSettings.vue';
-import { useConnectionSettings } from '../composables/useConnectionSettings.js';
-import { formatIndexStatus } from '../composables/useIndexStatus.js';
+import { useConnectionSettings } from '../composables/useConnectionSettings.ts';
+import { formatIndexStatus } from '../composables/useIndexStatus.ts';
 import { DEFAULT_SERVER_CONFIG } from '../../shared/constants/serverConfig.js';
 
 const { config, indexStatus, loading, saving, testing, message, error, busy,

@@ -1,26 +1,26 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { FileText, LoaderCircle, Square, Download, AlertCircle, CheckCircle2 } from 'lucide-vue-next';
-import { key as fieldLabels } from '../../../shared/constants/translateKey.js';
+import { reportQueryLabel } from '../../utils/reportLabels';
+import type { ReportTabState } from '../../services/report/reportTabWorkflow';
 import ReportGraph from './ReportGraph.vue';
 import ReportSummary from './ReportSummary.vue';
 
-const props = defineProps({ state: { type: Object, required: true } });
-const emit = defineEmits(['cancel', 'save']);
+const props = defineProps<{ state: ReportTabState }>();
+const emit = defineEmits<{ cancel: []; save: [] }>();
 const report = computed(() => props.state.report);
 const graph = computed(() => report.value?.graph || props.state.progress?.graph);
-const stats = computed(() => report.value?.stats || props.state.progress?.stats || {});
-const aggregateCount = computed(() => stats.value.aggregates || report.value?.aggregates?.length || 0);
+const stats = computed(() => report.value?.stats || props.state.progress?.stats);
+const aggregateCount = computed(() => stats.value?.aggregates || report.value?.aggregates?.length || 0);
 const warnings = computed(() => [...new Set(report.value?.warnings || props.state.progress?.warnings || [])]);
 const partial = computed(() => report.value && !report.value.complete);
 const title = computed(() => props.state.loading
   ? props.state.stopping ? 'Останавливаем сбор отчёта…' : 'Собираем отчёт'
   : report.value?.cancelled ? 'Сбор отчёта остановлен'
     : partial.value ? 'Отчёт собран частично' : report.value ? 'Отчёт готов' : 'Сбор отчёта');
-const currentQuery = computed(() => Object.entries(props.state.progress?.query?.query || {})
-  .filter(([, value]) => value)
-  .map(([field, value]) => `${fieldLabels[field] || field}: ${value}`).join(' · '));
-const number = (value) => new Intl.NumberFormat('ru-RU').format(Number(value) || 0);
+const currentQuery = computed(() => reportQueryLabel(props.state.progress?.query?.query));
+const formatter = new Intl.NumberFormat('ru-RU');
+const number = (value?: number) => formatter.format(value ?? 0);
 </script>
 
 <template>
@@ -53,13 +53,13 @@ const number = (value) => new Intl.NumberFormat('ru-RU').format(Number(value) ||
     <div v-if="state.loading || report" class="report-progress space-y-3" role="status" aria-live="polite">
       <p v-if="state.loading && currentQuery" class="break-words text-xs leading-5 text-matrix-muted">Проверяем {{ currentQuery }}</p>
       <dl class="report-statistics grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div><dt>Запросов</dt><dd>{{ number(stats.queries) }}</dd></div>
-        <div><dt>Записей</dt><dd>{{ number(stats.records) }}</dd></div>
-        <div><dt>Источников</dt><dd>{{ number(stats.sources) }}</dd></div>
-        <div><dt>Повторов убрано</dt><dd>{{ number(stats.duplicates) }}</dd></div>
+        <div><dt>Запросов</dt><dd>{{ number(stats?.queries) }}</dd></div>
+        <div><dt>Записей</dt><dd>{{ number(stats?.records) }}</dd></div>
+        <div><dt>Источников</dt><dd>{{ number(stats?.sources) }}</dd></div>
+        <div><dt>Повторов убрано</dt><dd>{{ number(stats?.duplicates) }}</dd></div>
         <div v-if="aggregateCount"><dt>Сводок сервера</dt><dd>{{ number(aggregateCount) }}</dd></div>
       </dl>
-      <p v-if="state.loading && stats.pendingQueries" class="text-xs text-matrix-muted">Ожидают проверки: {{ number(stats.pendingQueries) }}</p>
+      <p v-if="state.loading && stats?.pendingQueries" class="text-xs text-matrix-muted">Ожидают проверки: {{ number(stats?.pendingQueries) }}</p>
     </div>
     <p v-if="state.error" class="mx-alert text-sm" role="alert">{{ state.error }}</p>
     <p v-if="state.notice" class="mx-alert mx-success text-sm" role="status">{{ state.notice }}</p>

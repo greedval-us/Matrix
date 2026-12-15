@@ -1,3 +1,4 @@
+// @ts-check
 import electron from 'electron';
 import path from 'node:path';
 import { APP_DISPLAY_NAME } from '../../shared/constants/appDisplayName.js';
@@ -5,17 +6,24 @@ import { IPC_CHANNELS as channels } from '../../shared/constants/ipcChannels.js'
 import { registerIpcHandlers } from './registerIpcHandlers.js';
 
 export class UpdateHandler {
+  /** @param {import('./handlers').UpdateOperations} service */
   constructor(service, { ipc = electron.ipcMain, app = electron.app, dialog = electron.dialog, windows = electron.BrowserWindow } = {}) {
-    Object.assign(this, { service, ipc, app, dialog, windows });
+    this.service = service;
+    this.ipc = ipc;
+    this.app = app;
+    this.dialog = dialog;
+    this.windows = windows;
   }
 
   register() {
+    /** @param {ReturnType<import('./handlers').UpdateOperations['getState']>} state */
     const send = state => {
       for (const window of this.windows.getAllWindows()) if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(channels.update.state, state);
     };
     this.service.on('state', send);
     this.unsubscribe = () => this.service.off('state', send);
-    this.unregister = registerIpcHandlers(this.ipc, {
+    /** @type {import('./handlers').Handlers<'update'>} */
+    const requests = {
       [channels.update.getState]: () => this.service.getState(),
       [channels.update.check]: () => this.service.check({ force: true }),
       [channels.update.download]: () => this.service.download(),
@@ -38,7 +46,8 @@ export class UpdateHandler {
           });
         } catch { throw new Error('Не удалось сохранить обновление. Выберите другую папку или скачайте файл заново.'); }
       },
-    });
+    };
+    this.unregister = registerIpcHandlers(this.ipc, requests);
     this.service.start();
   }
 

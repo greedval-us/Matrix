@@ -1,6 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { usePackagesSearchStoreUI } from '../stores/uistore/packejesSearchStoreUI.js';
+import { usePackagesSearchStoreUI } from '../stores/uistore/packejesSearchStoreUI.ts';
 import PageHeading from '../components/ui/PageHeading.vue';
 import PackageSearchForm from '../components/packages/PackageSearchForm.vue';
 import PackageSearchLog from '../components/packages/PackageSearchLog.vue';

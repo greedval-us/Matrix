@@ -1,13 +1,10 @@
-<script setup>
+<script setup lang="ts">
+import type { Attachment } from '../../services/records/recordsTypes';
 import { Trash2 } from 'lucide-vue-next';
 import AppDialog from '../ui/AppDialog.vue';
 
-const props = defineProps({
-  file: { type: Object, required: true },
-  busy: { type: Boolean, default: false },
-  error: { type: String, default: '' },
-});
-const emit = defineEmits(['confirm', 'close']);
+const props = withDefaults(defineProps<{ file: Attachment; busy?: boolean; error?: string }>(), { error: '' });
+const emit = defineEmits<{ confirm: []; close: [] }>();
 
 function close() {
   if (!props.busy) emit('close');

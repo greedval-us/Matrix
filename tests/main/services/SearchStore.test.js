@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
-import { useSearchStore } from '../../../src/renderer/stores/searchStore.js';
+import { useSearchStore } from '../../../src/renderer/stores/searchStore.ts';
 
 test('loading remains true until every overlapping connection action finishes', async () => {
   const connections = new Map();

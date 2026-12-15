@@ -1,9 +1,12 @@
+// @ts-check
+/** @param {unknown} value */
 function count(value) {
   if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
   if (typeof value === 'string' && /^\d+$/.test(value)) return BigInt(value);
   return null;
 }
 
+/** @param {Partial<import('../../../.cache/proto/base_search/SearchMeta.ts').SearchMeta__Output> | null | undefined} meta */
 export function getSearchCoverage(meta) {
   const total = count(meta?.total_hits);
   const returned = count(meta?.returned_hits);
@@ -21,6 +24,7 @@ export function getSearchCoverage(meta) {
   };
 }
 
+/** @param {ReturnType<typeof getSearchCoverage>} coverage */
 export function describeSearchCoverage(coverage) {
   const messages = [];
   if (coverage.hitStatus === 'limited') messages.push(`Получено ${coverage.returned} из ${coverage.total} записей.`);

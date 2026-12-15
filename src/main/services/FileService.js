@@ -12,7 +12,7 @@ export class FileService {
 
   async chooseFile(options) {
     const { canceled, filePaths } = await this.dialog.showOpenDialog(options);
-    return canceled ? null : filePaths[0];
+    return canceled ? null : filePaths[0] ?? null;
   }
 
   openFile() {

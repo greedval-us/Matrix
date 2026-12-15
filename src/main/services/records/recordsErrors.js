@@ -4,6 +4,7 @@ export class RecordsError extends Error {}
 export class ConfigurationError extends RecordsError {}
 
 const GRPC_ERROR_MESSAGES = Object.freeze({
+  [grpc.status.ABORTED]: 'Другой пользователь изменил эти поля. Скопируйте свои правки, закройте форму и обновите таблицу.',
   [grpc.status.UNAUTHENTICATED]: 'Сервер отклонил API-ключ.',
   [grpc.status.PERMISSION_DENIED]: 'Недостаточно прав для операции с записями.',
   [grpc.status.UNAVAILABLE]: 'Сервер записей недоступен.',

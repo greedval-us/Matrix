@@ -15,6 +15,7 @@ function namedCaption(name, suffix, measure) {
   return prefix.trimEnd() + ending;
 }
 
+/** @param {string[]} names @param {number[]} numbers @param {(text: string) => number} measure */
 export function reportGraphEdgeCaptions(names = [], numbers = [], measure) {
   const count = Math.max(names.length, numbers.length);
   const captions = [];

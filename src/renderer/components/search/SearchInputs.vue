@@ -1,58 +1,61 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { X } from 'lucide-vue-next';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
 import Hint from '../ui/Hint.vue';
-const props = defineProps({ tabId: { type: Number, required: true } });
+import type { SearchField } from '../../../shared/ipc/search';
+const props = defineProps<{ tabId: number }>();
 const searchUI = useSearchUIStore();
-const selectedFields = computed(() => searchUI.getSelectedFields(props.tabId));
+const selectedFields = computed(() => Object.values(searchUI.getSelectedFields(props.tabId)));
+
+function updateValue(type: SearchField, event: Event) {
+  if (event.target instanceof HTMLInputElement) searchUI.setFieldValue(props.tabId, type, event.target.value);
+}
 </script>
 
 <template>
   <div>
     <TransitionGroup name="search-field" tag="div" class="space-y-5">
-    <div v-for="(field, type) in selectedFields" :key="type" class="space-y-2">
+    <div v-for="field in selectedFields" :key="field.type" class="space-y-2">
       <div class="flex items-center justify-between gap-2">
-        <label :for="'search-' + tabId + '-' + type" class="text-[13px] font-medium text-matrix-secondary">{{
-          searchUI.getFieldLabel(type)
+        <label :for="'search-' + tabId + '-' + field.type" class="text-[13px] font-medium text-matrix-secondary">{{
+          searchUI.getFieldLabel(field.type)
         }}</label>
         <div class="flex items-center gap-1">
-          <Hint :tooltip="searchUI.getHelp(type)" /><button
+          <Hint :tooltip="searchUI.getHelp(field.type)" /><button
             type="button"
             class="mx-icon-button mx-icon-button-compact"
-            :aria-label="'Удалить поле ' + searchUI.getFieldLabel(type)"
-            @click="searchUI.toggleField(tabId, type)"
+            :aria-label="'Удалить поле ' + searchUI.getFieldLabel(field.type)"
+            @click="searchUI.toggleField(tabId, field.type)"
           >
             <X aria-hidden="true" class="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
       <input
-        :id="'search-' + tabId + '-' + type"
+        :id="'search-' + tabId + '-' + field.type"
         :value="field.value"
         type="text"
         autocomplete="off"
         class="mx-input search-value-input text-sm"
         :aria-invalid="Boolean(field.value && !field.valid)"
-        :aria-describedby="
-          field.value && !field.valid ? 'format-help-' + tabId + '-' + type : undefined
-        "
+        v-bind="field.value && !field.valid ? { 'aria-describedby': 'format-help-' + tabId + '-' + field.type } : {}"
         :inputmode="
-          ['number', 'passport', 'inn', 'snils', 'imei', 'imsi'].includes(type) ? 'numeric' : 'text'
+          ['number', 'passport', 'inn', 'snils', 'imei', 'imsi'].includes(field.type) ? 'numeric' : 'text'
         "
         :placeholder="field.placeholder"
-        @input="field.setValue($event.target.value)"
+        @input="updateValue(field.type, $event)"
       />
       <p
         v-if="field.value && !field.valid"
-        :id="'format-help-' + tabId + '-' + type"
+        :id="'format-help-' + tabId + '-' + field.type"
         class="mx-warning search-format-hint text-xs leading-5"
       >
         Проверьте формат: {{ field.placeholder }}
       </p>
     </div>
     </TransitionGroup>
-    <p v-if="!Object.keys(selectedFields).length" class="text-xs leading-6 text-matrix-muted">
+    <p v-if="!selectedFields.length" class="text-xs leading-6 text-matrix-muted">
       Можно выбрать несколько полей.
     </p>
   </div>

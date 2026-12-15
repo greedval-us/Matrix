@@ -34,7 +34,7 @@ export function extractReportIdentifiers(key, rawValue) {
   if (typeof rawValue !== 'string') return [];
   // A cell can explicitly list several identifiers. Each part must pass the same exact validation.
   return rawValue.split(/[;,|\r\n]+/)
-    .map((value) => normalizeReportIdentifier(key, value)).filter(Boolean);
+    .map((value) => normalizeReportIdentifier(key, value)).filter(identifier => identifier !== null);
 }
 
 export function normalizeReportSeed(seedQuery) {

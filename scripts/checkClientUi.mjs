@@ -137,6 +137,13 @@ try {
   assert.equal((records.match(/class="records-cell/g) || []).length, 3);
   assert.match(records, /aria-expanded="false"[^>]*aria-label="Открыть запись row-1"/);
   assert.doesNotMatch(records, /record-attachment-list/);
+  const compactRecords = await renderComponent('/components/records/RecordsTable.vue', {
+    available: true, columns: [{ key: 'id', label: 'ID' }],
+    rows: [{ id: '7', values: { id: '7' }, files: [], fileCount: 800 }],
+    capabilities: { delete: true },
+  });
+  assert.match(compactRecords, /Подробности записи · файлов 800/);
+  assert.match(compactRecords, /Сначала удалите прикреплённые файлы/);
   const recordDates = await renderComponent('/components/records/RecordsTable.vue', {
     available: true,
     columns: [{ key: 'date', label: 'Дата', type: 'date' }, { key: 'number', label: 'Номер' }],

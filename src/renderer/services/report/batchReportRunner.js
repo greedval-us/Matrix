@@ -1,6 +1,7 @@
+// @ts-check
 import { canonicalizeReportIdentifier, getReportSeedQuery } from '../../../shared/utils/reportIdentifiers.js';
-import { ReportService } from './ReportService.js';
 
+/** @param {import('../../../shared/ipc/search').SearchField} field @param {string[]} queries */
 export function prepareBatchReportSeeds(field, queries) {
   const seeds = [];
   const seen = new Set();
@@ -17,8 +18,22 @@ export function prepareBatchReportSeeds(field, queries) {
   return { seeds, duplicates, invalid };
 }
 
+/** @typedef {import('./reportTypes').ReportCollector} ReportCollector */
+/** @typedef {import('./reportTypes').Report} Report */
+
+/**
+ * @param {{
+ *   seeds: ReturnType<typeof prepareBatchReportSeeds>['seeds'], folder: string,
+ *   fileService: Pick<import('../FileService.js').FileService, 'writeFile'>,
+ *   isCancelled: () => boolean, onLog: (message: string) => void,
+ *   onActiveService?: (service: ReportCollector | null) => void,
+ *   createService: () => ReportCollector,
+ *   buildDocument?: (report: Report) => Uint8Array | Promise<Uint8Array>,
+ *   getFileName?: (report: Report) => string
+ * }} options
+ */
 export async function runBatchReports({ seeds, folder, fileService, isCancelled, onLog,
-  onActiveService = () => {}, createService = () => new ReportService(), buildDocument, getFileName }) {
+  onActiveService = () => {}, createService, buildDocument, getFileName }) {
   let stopped = false;
   if (!buildDocument || !getFileName) {
     const exporter = await import('./reportExport.js');
@@ -39,7 +54,7 @@ export async function runBatchReports({ seeds, folder, fileService, isCancelled,
         }
       } });
     } catch (error) {
-      if (!isCancelled()) onLog(`Ошибка отчёта ${index + 1}: ${error?.message || error}`);
+      if (!isCancelled()) onLog(`Ошибка отчёта ${index + 1}: ${error instanceof Error ? error.message : String(error)}`);
       continue;
     } finally { onActiveService(null); }
     if ((isCancelled() || report.cancelled) && !report.records?.length && !report.aggregates?.length) {
@@ -57,7 +72,7 @@ export async function runBatchReports({ seeds, folder, fileService, isCancelled,
       onLog(`Сохранено: ${fileName} · уникальных записей: ${report.stats?.records || report.records?.length || 0}${aggregateSummary}`);
       if (!report.complete) onLog('Отчёт частичный: полнота сбора не подтверждена. Ограничения указаны в документе.');
     } catch (error) {
-      onLog(`Не удалось сохранить отчёт ${index + 1}: ${error?.message || error}`);
+      onLog(`Не удалось сохранить отчёт ${index + 1}: ${error instanceof Error ? error.message : String(error)}`);
     }
     if (isCancelled() || report.cancelled) { stopped = true; break; }
   }
