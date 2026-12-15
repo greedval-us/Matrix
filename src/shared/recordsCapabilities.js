@@ -1,7 +1,12 @@
+// @ts-check
 import { RECORDS_UNAVAILABLE_MESSAGE } from './constants/records.js';
 
 // Both sides of IPC enforce the same capability contract; truthy values cannot
 // enable an operation and an unavailable repository cannot grant any capability.
+/**
+ * @param {Partial<import('./ipc/records').Capabilities>} value
+ * @returns {import('./ipc/records').Capabilities}
+ */
 export function normalizeRecordsCapabilities(value) {
   const available = value?.available === true;
   return {

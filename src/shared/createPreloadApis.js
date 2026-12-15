@@ -1,8 +1,13 @@
+// @ts-check
 import { IPC_CHANNELS as channels } from "./constants/ipcChannels.js";
 
 // Keep the bridge restricted to named operations. Electron events never cross it.
+/**
+ * @param {import('./ipc/desktop').RendererPort} ipcRenderer
+ * @returns {import('./ipc/desktop').DesktopApi}
+ */
 export function createPreloadApis(ipcRenderer) {
-  const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
+  const invoke = ipcRenderer.invoke.bind(ipcRenderer);
   return {
     updateAPI: {
       getState: () => invoke(channels.update.getState),
@@ -12,6 +17,7 @@ export function createPreloadApis(ipcRenderer) {
       install: () => invoke(channels.update.install),
       saveCopy: () => invoke(channels.update.saveCopy),
       onState: (callback) => {
+        /** @type {(event: unknown, state: Parameters<typeof callback>[0]) => void} */
         const listener = (_event, state) => callback(state);
         ipcRenderer.on(channels.update.state, listener);
         return () => ipcRenderer.removeListener(channels.update.state, listener);
@@ -21,6 +27,7 @@ export function createPreloadApis(ipcRenderer) {
       getCapabilities: () => invoke(channels.records.getCapabilities),
       list: (payload) => invoke(channels.records.list, payload),
       readPage: (payload) => invoke(channels.records.readPage, payload),
+      listFiles: (payload) => invoke(channels.records.listFiles, payload),
       createRecord: (payload) => invoke(channels.records.createRecord, payload),
       updateRecord: (payload) => invoke(channels.records.updateRecord, payload),
       deleteRecord: (payload) => invoke(channels.records.deleteRecord, payload),
@@ -73,6 +80,7 @@ export function createPreloadApis(ipcRenderer) {
       testConnection: (config) => invoke(channels.search.testConnection, config),
       getIndexStatus: () => invoke(channels.search.getIndexStatus),
       onProgress(callback) {
+        /** @type {(event: unknown, payload: Parameters<typeof callback>[0]) => void} */
         const listener = (_event, payload) => callback(payload);
         ipcRenderer.on(channels.search.progress, listener);
         return () => ipcRenderer.removeListener(channels.search.progress, listener);

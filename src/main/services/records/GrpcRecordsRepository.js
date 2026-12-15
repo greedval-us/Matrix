@@ -1,9 +1,10 @@
 import { grpc, loadProto } from '../../utils/grpcLoader.js';
 import { createApiKeyMetadata, createGrpcChannelOptions, deadlineAfter } from '../../utils/grpcConnection.js';
 import { ConfigurationError, RecordsError, safeError } from './recordsErrors.js';
-import { capabilitiesMetadata, fileReference, identifier, listMetadata, recordMetadata } from './recordsProtocol.js';
+import { capabilitiesMetadata, fileReference, filesMetadata, identifier, listMetadata, recordMetadata } from './recordsProtocol.js';
 import { downloadRecordFile, uploadRecordFiles, validateUploadFiles } from './recordsFileTransfer.js';
 import { RECORDS_TRANSFER_LIMITS } from './recordsTransferPolicy.js';
+import { toUpdateRequest } from '../../../shared/recordUpdate.js';
 
 /** Authenticated main-only adapter; one transport per operation follows current settings. */
 export class GrpcRecordsRepository {
@@ -82,15 +83,15 @@ export class GrpcRecordsRepository {
       if (request.filters && !capabilities.columnFilters) {
         return { capabilities, error: 'Сервер не поддерживает фильтры по столбцам.' };
       }
-      try { return { capabilities, page: await this.listOn(operation, request) }; }
+      try { return { capabilities, page: await this.listOn(operation, request, { omitFiles: true }) }; }
       catch (error) { return { capabilities, error: safeError(error).message }; }
     });
   }
 
-  async listOn(operation, { query, sort, page, pageSize, filters }) {
+  async listOn(operation, { query, sort, page, pageSize, filters }, { omitFiles = false } = {}) {
     return listMetadata(await this.unary(operation, 'listRecords', {
       query, sort_key: sort?.key || '', sort_direction: sort?.direction || '', page, page_size: pageSize,
-      ...(filters ? { filters } : {}),
+      omit_files: omitFiles, ...(filters ? { filters } : {}),
     }));
   }
 
@@ -98,12 +99,18 @@ export class GrpcRecordsRepository {
     return this.execute(operation => this.listOn(operation, request));
   }
 
+  async listFiles({ rowId }) {
+    const request = { id: identifier(rowId) };
+    return this.execute(async operation => filesMetadata((await this.unary(operation, 'listFiles', request)).files));
+  }
+
   async createRecord({ values }) {
     return this.execute(async operation => recordMetadata(await this.unary(operation, 'createRecord', { values })));
   }
 
-  async updateRecord({ rowId, values }) {
-    return this.execute(async operation => recordMetadata(await this.unary(operation, 'updateRecord', { id: identifier(rowId), values })));
+  async updateRecord(request) {
+    identifier(request.rowId);
+    return this.execute(async operation => recordMetadata(await this.unary(operation, 'updateRecord', toUpdateRequest(request))));
   }
 
   async deleteRecord({ rowId }) {

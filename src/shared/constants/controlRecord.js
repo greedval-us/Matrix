@@ -1,3 +1,4 @@
+// @ts-check
 export const DEFAULT_CONTROL_LOCATION = 'Неизвестно';
 export const CONTROL_LOCATIONS = Object.freeze(['В РФ', 'Выехал из РФ', DEFAULT_CONTROL_LOCATION]);
 export const CONTROL_FILTER_MAX_LENGTH = 4096;
@@ -15,19 +16,21 @@ export const CONTROL_RECORD_FIELDS = Object.freeze([
   { key: 'note', label: 'Примечание', type: 'textarea', maxBytes: 65535 },
   { key: 'realization', label: 'Реализация', type: 'textarea', maxBytes: 65535 },
   { key: 'intersections', label: 'Пересечения', type: 'textarea', maxBytes: 65535 },
-].map(Object.freeze));
+].map(field => Object.freeze(field)));
 
 export const CONTROL_FILTER_FIELDS = Object.freeze(['id', ...CONTROL_RECORD_FIELDS.map(({ key }) => key)]);
 
+/** @param {string} value */
 function validDate(value) {
   if (value === '') return true;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
+  const [year = 0, month = 0, day = 0] = value.split('-').map(Number);
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return year >= 1000 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1];
+  return year >= 1000 && month >= 1 && month <= 12 && day >= 1 && day <= (days[month - 1] ?? 0);
 }
 
+/** @param {Record<string, string>} values */
 export function normalizeControlValues(values, { create = false } = {}) {
   if (!values || typeof values !== 'object' || Array.isArray(values)) throw new Error('Некорректные поля записи.');
   const entries = Object.entries(values);
@@ -45,8 +48,10 @@ export function normalizeControlValues(values, { create = false } = {}) {
   return Object.fromEntries(entries);
 }
 
+/** @param {Record<string, string>} [filters] */
 export function normalizeControlFilters(filters = {}) {
   if (!filters || typeof filters !== 'object' || Array.isArray(filters)) throw new Error('Некорректные фильтры по столбцам.');
+  /** @type {[string, string][]} */
   const entries = [];
   for (const [key, raw] of Object.entries(filters)) {
     if (!CONTROL_FILTER_FIELDS.includes(key) || typeof raw !== 'string' || !raw.isWellFormed()

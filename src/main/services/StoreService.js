@@ -18,6 +18,7 @@ export class StoreService {
 
   collection(key) { return this.store.get(key) || []; }
 
+  /** @returns {true} */
   updateCollection(key, transform) {
     this.store.set(key, transform(this.collection(key)));
     return true;

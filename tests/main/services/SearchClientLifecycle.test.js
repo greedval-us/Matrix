@@ -188,6 +188,45 @@ test("a pending connection already owns the search slot and rejects duplicate re
   await service.dispose();
 });
 
+test('disk write failure survives a throwing stream cancellation and releases the search slot', async () => {
+  const { service, clients, ready } = fixture();
+  ready();
+  await service.connect();
+  let cancelled = 0;
+  clients[0].streamSearch = () => ({
+    async *[Symbol.asyncIterator]() {
+      for (let i = 0; i < 100; i++) yield { object_data: {} };
+    },
+    cancel() { cancelled++; throw new Error('cleanup error'); },
+  });
+  const failure = new Error('disk full');
+  await assert.rejects(service.search({ number: '7978%' }, {
+    supportsLargeResults: true,
+    async onChunk() { throw failure; },
+  }), error => error === failure);
+  assert.equal(cancelled, 1);
+  assert.equal(service.activeCall, null);
+  assert.equal(service.searchPending, false);
+  await service.dispose();
+});
+
+test('late stream events cannot deliver another batch after completion', async () => {
+  const { service, calls, ready } = fixture();
+  ready();
+  const batches = [];
+  const search = service.search({ mail: 'test@example.org' }, { onChunk: items => batches.push(items) });
+  await new Promise(resolve => setImmediate(resolve));
+  const [call] = calls;
+  call.emit('data', { object_data: {} });
+  call.emit('data', { meta: { returned_hits: '1' } });
+  call.emit('end');
+  call.emit('data', { object_data: {} });
+  call.emit('error', new Error('late error'));
+  assert.deepEqual(await search, { returned_hits: '1' });
+  assert.deepEqual(batches, [[{ object_data: {} }]]);
+  await service.dispose();
+});
+
 test('large-result search advertises support and waits for each batch to reach disk', async () => {
   const { service, clients, ready } = fixture();
   ready();

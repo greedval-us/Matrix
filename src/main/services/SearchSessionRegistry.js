@@ -16,6 +16,7 @@ export async function withTemporaryClient(createClient, operation, dispose = (cl
 }
 
 export class SearchSessionRegistry {
+  /** @param {{createClient: (config?: import('../../shared/ipc/search').ConnectionDraft) => import('./SearchClientService.js').SearchClientService, onCleanupError?: (error: unknown) => void}} options */
   constructor({ createClient, onCleanupError = () => {} }) {
     this.createClient = createClient;
     this.onCleanupError = onCleanupError;

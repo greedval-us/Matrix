@@ -362,3 +362,21 @@ test('records IPC validates senders before dispatch and unregisters all named ac
   handler.shutdown();
   assert.equal(requests.size, 0);
 });
+
+test('a rejected file removal cannot become a successful IPC result', async () => {
+  const service = new RecordsService({ repository: repository({ removeFile: async () => ({ removed: false }) }) });
+  await assert.rejects(service.removeFile(reference), /не подтвердил удаление файла/);
+});
+
+test('legacy attachments with unknown sizes keep that distinction and never expose file paths', async () => {
+  const service = new RecordsService({ repository: repository({
+    listFiles: async () => [
+      { id: '1', name: 'unknown.bin', path: 'private' },
+      { id: '2', name: 'empty.bin', size: 0, path: 'private' },
+    ],
+  }) });
+  assert.deepEqual(await service.listFiles(reference), [
+    { id: '1', name: 'unknown.bin' },
+    { id: '2', name: 'empty.bin', size: 0 },
+  ]);
+});

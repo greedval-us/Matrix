@@ -1,59 +1,23 @@
+// @ts-check
 import electron from 'electron';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import {
-  RECORDS_PAGE_SIZES, DEFAULT_RECORDS_PAGE_SIZE,
-  RECORDS_QUERY_MAX_LENGTH, RECORDS_IDENTIFIER_MAX_LENGTH,
-} from '../../shared/constants/records.js';
+import { saveDownload } from './files/saveDownload.js';
+import { fileMetadata, recordMetadata, listRequest, rowReference, fileReference } from './records/recordsPayload.js';
 import { UnavailableRecordsRepository } from './records/UnavailableRecordsRepository.js';
-import { normalizeControlFilters, normalizeControlValues } from '../../shared/constants/controlRecord.js';
+import { normalizeControlValues } from '../../shared/constants/controlRecord.js';
 import { normalizeRecordsCapabilities } from '../../shared/recordsCapabilities.js';
-import { selectRecordUploadFiles, saveRecordDownload } from './records/recordsLocalFiles.js';
+import { normalizeRecordUpdate } from '../../shared/recordUpdate.js';
+import { selectRecordUploadFiles } from './records/recordsLocalFiles.js';
 
-function identifier(value, label) {
-  if (typeof value !== 'string' || !value.trim() || value.length > RECORDS_IDENTIFIER_MAX_LENGTH || /[\u0000-\u001f\u007f]/.test(value)) {
-    throw new Error(`Некорректный идентификатор ${label}`);
-  }
-  return value;
-}
+/** @typedef {import('../ipc/handlers').RecordOperations} RecordOperations */
+/** @typedef {import('../../shared/ipc/records').RowRef} RowRef */
+/** @typedef {import('../../shared/ipc/records').FileRef} FileRef */
+/** @typedef {import('../../shared/ipc/records').ListQuery} ListQuery */
 
-function rowReference(payload) {
-  return { rowId: identifier(payload?.rowId, 'строки') };
-}
-
-function fileReference(payload) {
-  return { ...rowReference(payload), fileId: identifier(payload?.fileId, 'файла') };
-}
-
-function listRequest(payload = {}) {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Некорректный запрос таблицы');
-  const { query = '', page = 1, pageSize = DEFAULT_RECORDS_PAGE_SIZE, sort = null } = payload;
-  if (typeof query !== 'string' || query.length > RECORDS_QUERY_MAX_LENGTH) throw new Error('Некорректная строка поиска');
-  if (!Number.isSafeInteger(page) || page < 1) throw new Error('Некорректная страница');
-  if (!RECORDS_PAGE_SIZES.includes(pageSize)) throw new Error('Некорректное количество строк на странице');
-  let sorting = null;
-  if (sort !== null) {
-    if (!sort || typeof sort !== 'object' || !['asc', 'desc'].includes(sort.direction)) throw new Error('Некорректная сортировка');
-    sorting = { key: identifier(sort.key, 'столбца'), direction: sort.direction };
-  }
-  const filters = normalizeControlFilters(payload.filters);
-  return { query, page, pageSize, sort: sorting, ...(Object.keys(filters).length ? { filters } : {}) };
-}
-
-function fileMetadata(file) {
-  const metadata = { id: identifier(file?.id, 'файла'), name: String(file?.name || 'Файл') };
-  if (Number.isSafeInteger(file?.size) && file.size >= 0) metadata.size = file.size;
-  if (typeof file?.mimeType === 'string') metadata.mimeType = file.mimeType;
-  return metadata;
-}
-
-function recordMetadata(row) {
-  if (!row?.values || typeof row.values !== 'object' || Array.isArray(row.values)) throw new Error('Сервер вернул некорректную запись');
-  return { id: identifier(row.id, 'строки'), values: Object.fromEntries(Object.entries(row.values)), files: (row.files ?? []).map(fileMetadata) };
-}
-
-/** Main-only adapter. Repository upload paths and download streams never cross IPC. */
+/** @implements {RecordOperations} */
 export class RecordsService {
+  /** @param {import('./records/recordsRepository').RecordsOptions} [options] */
   constructor({ repository = new UnavailableRecordsRepository(), dialog = electron.dialog, fileSystem = fs, createId = randomUUID } = {}) {
     this.repository = repository;
     this.dialog = dialog;
@@ -65,12 +29,14 @@ export class RecordsService {
     return normalizeRecordsCapabilities(await this.repository.getCapabilities());
   }
 
+  /** @param {'list' | 'create' | 'update' | 'delete' | 'upload' | 'download' | 'remove'} capability */
   async requireCapability(capability) {
     const capabilities = await this.getCapabilities();
     if (!capabilities[capability]) throw new Error(capabilities.message || 'Операция недоступна для этого подключения');
     return capabilities;
   }
 
+  /** @param {ListQuery} [payload] */
   async list(payload) {
     const request = listRequest(payload);
     const capabilities = await this.requireCapability('list');
@@ -78,23 +44,34 @@ export class RecordsService {
     return this.repository.list(request);
   }
 
-  readPage(payload) {
+  /** @param {ListQuery} [payload] */
+  async readPage(payload) {
     return this.repository.readPage(listRequest(payload));
   }
 
+  /** @param {RowRef} payload */
+  async listFiles(payload) {
+    const reference = rowReference(payload);
+    await this.requireCapability('list');
+    return (await this.repository.listFiles(reference)).map(fileMetadata);
+  }
+
+  /** @param {Pick<import('../../shared/recordUpdate.js').RecordUpdate, 'values'>} payload */
   async createRecord(payload) {
     const values = normalizeControlValues(payload?.values, { create: true });
     await this.requireCapability('create');
     return recordMetadata(await this.repository.createRecord({ values }));
   }
 
+  /** @param {import('../../shared/recordUpdate.js').RecordUpdate} payload */
   async updateRecord(payload) {
-    const reference = rowReference(payload);
-    const values = normalizeControlValues(payload?.values);
+    const request = normalizeRecordUpdate({ ...rowReference(payload), values: payload.values,
+      ...(payload.expectedValues === undefined ? {} : { expectedValues: payload.expectedValues }) });
     await this.requireCapability('update');
-    return recordMetadata(await this.repository.updateRecord({ ...reference, values }));
+    return recordMetadata(await this.repository.updateRecord(request));
   }
 
+  /** @param {RowRef} payload @returns {ReturnType<RecordOperations['deleteRecord']>} */
   async deleteRecord(payload) {
     const reference = rowReference(payload);
     await this.requireCapability('delete');
@@ -103,6 +80,7 @@ export class RecordsService {
     return { deleted: true };
   }
 
+  /** @param {RowRef} payload */
   async uploadFiles(payload) {
     const reference = rowReference(payload);
     await this.requireCapability('upload');
@@ -112,17 +90,20 @@ export class RecordsService {
     return { cancelled: false, files: (result.files || []).map(fileMetadata) };
   }
 
+  /** @param {FileRef} payload */
   async downloadFile(payload) {
     const reference = fileReference(payload);
     await this.requireCapability('download');
     const download = await this.repository.downloadFile(reference);
-    return saveRecordDownload(download, { dialog: this.dialog, fileSystem: this.fileSystem, createId: () => this.createId() });
+    return saveDownload(download, { dialog: this.dialog, fileSystem: this.fileSystem, createId: () => this.createId() });
   }
 
+  /** @param {FileRef} payload @returns {ReturnType<RecordOperations['removeFile']>} */
   async removeFile(payload) {
     const reference = fileReference(payload);
     await this.requireCapability('remove');
-    await this.repository.removeFile(reference);
+    const result = await this.repository.removeFile(reference);
+    if (result?.removed === false) throw new Error('Сервер не подтвердил удаление файла.');
     return { removed: true };
   }
 

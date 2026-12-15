@@ -3,6 +3,13 @@ import test from 'node:test';
 import { FileService } from '../../../src/main/services/FileService.js';
 import { registerIpcHandlers } from '../../../src/main/ipc/registerIpcHandlers.js';
 
+test('empty native selections return null for both files and folders', async () => {
+  const dialog = { showOpenDialog: async () => ({ canceled: false, filePaths: [] }) };
+  const service = new FileService({ dialog });
+  assert.equal(await service.openFile(), null);
+  assert.equal(await service.openFolder(), null);
+});
+
 test('save dialog preserves requested format filters and cancellation', async () => {
   let options;
   const service = new FileService({ dialog: { showSaveDialog: async (value) => {

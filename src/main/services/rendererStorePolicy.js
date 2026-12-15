@@ -1,4 +1,4 @@
-export const RENDERER_COLLECTION_KEYS = Object.freeze(["notes", "tasks", "history"]);
+export const RENDERER_COLLECTION_KEYS = Object.freeze(/** @type {const} */ (["notes", "tasks", "history"]));
 
 export function assertRendererStoreKey(key) {
   if (!RENDERER_COLLECTION_KEYS.includes(key)) {
