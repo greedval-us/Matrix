@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, shallowRef, useId } from 'vue';
-import { ChevronLeft, ChevronRight, Expand, Search, Shrink } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, Expand, Network, Search, Shrink } from 'lucide-vue-next';
 import ReportGraphSurface from './ReportGraphSurface.vue';
 import ReportGraphDetails from './ReportGraphDetails.vue';
 import { useReportGraphNavigation } from '../../composables/useReportGraphNavigation.ts';
@@ -25,13 +25,13 @@ const closePreview = () => surface.value?.closePreview();
 
 const navigation = useReportGraphNavigation(() => props.graph, nodeName);
 const {
-  query, page, pageCount, visibleNodes, scene,
+  query, page, pageCount, matchingNodes, visibleNodes, scene,
   neighborhoodNode, neighborhoodId, selectedNode, selectedId, relations, relatedIds,
 } = navigation;
 const view = useReportGraphViewport(navigation, closePreview, selectNode);
 const { navigate, resetView } = view;
 const captions = useReportGraphCaptions(() => props.graph, navigation, view);
-const { denseScene, denseReport, visibleSources, sourceName, compactLegend } = captions;
+const { denseScene, visibleSources, sourceName, compactLegend } = captions;
 
 onBeforeUnmount(() => {
   if (fullscreen.value?.open) fullscreen.value.close();
@@ -63,6 +63,14 @@ function changeQuery(event: Event) {
   if (input instanceof HTMLInputElement) navigate(() => navigation.changeQuery(input.value));
 }
 const showNeighborhood = (id: number) => navigate(() => navigation.showNeighborhood(id), true);
+function exploreMatch() {
+  const match = visibleNodes.value[0];
+  if (!match || !query.value.trim() || neighborhoodNode.value) return;
+  navigate(() => {
+    navigation.showNeighborhood(match.id);
+    navigation.selectNode(match.id);
+  }, true);
+}
 const restoreOverview = () => navigate(navigation.restoreOverview);
 
 function selectNode(id: number | null) {
@@ -79,13 +87,15 @@ function selectNode(id: number | null) {
     <Teleport defer :to="`#${fullscreenId}`" :disabled="!expanded">
       <header class="report-graph-header">
         <div>
-          <h4 :id="headingId" class="text-[13px] font-semibold text-matrix-secondary">Граф связей</h4>
-          <p class="mt-1 text-xs leading-5 text-matrix-muted">Линия соединяет значения из одной записи. Наведите на неё, чтобы увидеть все базы.</p>
+          <h4 :id="headingId" class="flex items-center gap-2 text-sm font-semibold">
+            <Network :size="16" class="text-matrix-accent" aria-hidden="true" />Граф связей
+          </h4>
+          <p class="mt-1 text-xs text-matrix-muted">Наведите на линию, чтобы увидеть источники</p>
         </div>
         <div class="report-graph-header-actions">
           <label class="report-graph-search-wrap">
             <Search aria-hidden="true" :size="15" />
-            <input class="mx-input report-graph-search" type="search" :value="query" @input="changeQuery"
+            <input class="mx-input report-graph-search" type="search" :value="query" @input="changeQuery" @keydown.enter.prevent="exploreMatch"
               aria-label="Поиск по вершинам" placeholder="Найти значение" />
           </label>
           <button ref="expandAction" type="button" class="mx-button report-graph-expand" :aria-expanded="expanded"
@@ -95,10 +105,16 @@ function selectNode(id: number | null) {
             {{ expanded ? 'Свернуть' : 'На всю страницу' }}
           </button>
         </div>
+        <slot v-if="expanded" name="status" />
       </header>
       <div v-if="neighborhoodNode" class="report-graph-neighborhood">
         <p class="break-words text-xs text-matrix-muted">Соседи {{ nodeName(neighborhoodNode) }}</p>
         <button type="button" class="mx-button report-graph-subtle" @click="restoreOverview">Вернуться к обзору</button>
+      </div>
+      <div v-else-if="query.trim()" class="report-graph-neighborhood">
+        <p class="text-xs text-matrix-muted" role="status">Совпадений {{ formatNumber.format(matchingNodes.length) }}</p>
+        <button v-if="visibleNodes.length" type="button" class="mx-button report-graph-subtle graph-explore"
+          @click="exploreMatch">{{ matchingNodes.length === 1 ? 'Показать связи' : 'Связи первого на странице' }} <kbd>Enter</kbd></button>
       </div>
       <ReportGraphSurface ref="surface" :navigation="navigation" :view="view" :captions="captions" @select="selectNode" />
       <p v-if="graph.compact" class="report-graph-compact mb-2 text-xs text-matrix-muted">В записях со множеством значений связи показаны через одну вершину.</p>
@@ -134,7 +150,7 @@ function selectNode(id: number | null) {
       </component>
       <ReportGraphDetails v-if="selectedNode" :key="selectedNode.id" :selected-node="selectedNode"
         :relations="relations" :source-name="sourceName"
-        :can-focus="denseReport && relatedIds.size > 0 && neighborhoodId !== selectedId"
+        :can-focus="relatedIds.size > 0 && neighborhoodId !== selectedId"
         @select="selectNode" @focus="showNeighborhood" />
     </Teleport>
   </section>
@@ -172,13 +188,14 @@ function selectNode(id: number | null) {
   padding-bottom: 6px;
   background: var(--mx-panel);
 }
-.report-graph-header-actions { display: flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; }
+.report-graph-header-actions { flex: 1 1 260px; justify-content: flex-end; display: flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; }
 .report-graph-expand { min-height: 34px; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
 .report-graph-search-wrap {
   display: flex;
   position: relative;
   align-items: center;
-  width: 180px;
+  flex: 1 1 180px;
+  max-width: 300px;
   min-width: 0;
   color: var(--mx-muted);
 }

@@ -7,7 +7,7 @@ defineProps({
 </script>
 
 <template>
-  <header class="mx-page-heading flex flex-wrap items-start justify-between gap-4">
+  <header class="mx-page-heading flex flex-wrap items-center justify-between gap-4">
     <div class="min-w-0">
       <span v-if="eyebrow" class="mx-eyebrow mb-2 block">{{ eyebrow }}</span>
       <h1>{{ title }}</h1>

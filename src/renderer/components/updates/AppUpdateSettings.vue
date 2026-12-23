@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { Download, RefreshCw } from 'lucide-vue-next';
+import SectionTitle from '../ui/SectionTitle.vue';
+import { Download, Package, RefreshCw } from 'lucide-vue-next';
 import { useAppUpdates } from '../../composables/useAppUpdates.ts';
 
 const { state, supported, loaded, hasUpdate, error, busy, statusMessage, check, openDialog } = useAppUpdates();
 </script>
 
 <template>
-  <section aria-labelledby="app-updates-title" class="mx-panel mt-4 p-5 md:p-7">
+  <section aria-labelledby="app-updates-title" class="mx-panel mx-panel-body mt-4">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <div class="flex flex-wrap items-baseline gap-x-3">
-          <h2 id="app-updates-title" class="text-base font-semibold text-matrix-text">Обновления</h2>
+        <div class="flex flex-wrap items-center gap-x-3">
+          <SectionTitle id="app-updates-title" :icon="Package" title="Обновления" />
           <span v-if="state.currentVersion" class="text-xs text-matrix-muted">Версия {{ state.currentVersion }}</span>
         </div>
         <p v-if="!error || busy || hasUpdate" role="status" class="mt-1 text-sm text-matrix-muted">{{ statusMessage }}</p>

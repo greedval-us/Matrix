@@ -93,6 +93,31 @@ test('catalog filters unknown types and sorts counts numerically without reorder
   assert.equal(store.filteredCountSum, 7);
 });
 
+test('catalog combines trust, type and text filters, preserving sorting on reset', async () => {
+  installDesktop({
+    searchAPI: {
+      listDatabases: async () => [
+        { name_table: 'a', name: 'Архив A', trust: '1', type: 'A', count: '6' },
+        { name_table: 'b', name: 'Архив B', trust: '0', type: 'A', count: '3' },
+        { name_table: 'c', name: 'Архив C', trust: '1', type: 'B', count: '1' },
+      ],
+    },
+  });
+  setActivePinia(createPinia());
+  const catalog = useDatabaseStore();
+  await catalog.fetchAll();
+  catalog.setSort('count');
+  catalog.setQuery('архив');
+  catalog.setFilter('A');
+  catalog.toggleVerified();
+  assert.equal(catalog.filteredCountSum, 6);
+  catalog.setQuery('архив B');
+  assert.equal(catalog.filteredRowCount, 0);
+  catalog.clearFilters();
+  assert.equal(catalog.filtered, false);
+  assert.deepEqual(catalog.pagedRows.map(row => row.name_table), ['c', 'b', 'a']);
+});
+
 test('catalog errors release loading and can be retried', async () => {
   installDesktop({
     searchAPI: {
@@ -179,6 +204,26 @@ test('catalog sorts and filters the complete catalog before selecting a page', a
   assert.equal(store.pageCount, 1);
   assert.equal(store.state.page, 1);
   assert.deepEqual(store.pagedRows, []);
+});
+
+test('catalog text search includes descriptions and combines with type, totals, sorting and pagination', async () => {
+  const rows = Array.from({ length: 105 }, (_, index) => ({
+    name_table: String(index), name: index === 104 ? 'Архив' : 'Каталог',
+    info: index === 0 || index === 1 ? 'Из архива' : '', type: index % 2 ? 'B' : 'A', count: String(index + 1),
+  }));
+  installDesktop({ searchAPI: { listDatabases: async () => rows } });
+  setActivePinia(createPinia());
+  const store = useDatabaseStore();
+  await store.fetchAll();
+  store.setFilter('A');
+  store.setSort('count');
+  store.setPage(2);
+  store.setQuery(' АРХИВ ');
+  assert.equal(store.state.page, 1);
+  assert.equal(store.filteredCountSum, 106);
+  assert.deepEqual(store.pagedRows.map(row => row.name_table), ['0', '104']);
+  store.setQuery('');
+  assert.equal(store.filteredRowCount, 53);
 });
 
 test('catalog refresh preserves a valid page and clamps it when sources disappear', async () => {

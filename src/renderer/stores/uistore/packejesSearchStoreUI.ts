@@ -1,6 +1,7 @@
 import { errorMessage } from '../../utils/errorMessage.ts';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { BatchProgress } from '../../services/BatchProgress.ts';
 import { FileService } from '../../services/FileService.ts';
 import { SearchService } from '../../services/SearchService.ts';
 import { getFileApi, getFileDialogApi } from '../../infrastructure/desktopApi.ts';
@@ -30,7 +31,8 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
   const mode = ref<'search' | 'report'>('search');
   const logs = ref<string[]>([]);
   const isRunning = ref(false);
-  let cancelled = false;
+  const progress = ref<BatchProgress | null>(null);
+  const stopping = ref(false);
   let activeTabId: string | null = null;
   let activeReport: Pick<ReportCollector, 'cancel'> | null = null;
   const addLog = (message: string) => logs.value.push(message);
@@ -48,7 +50,9 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
     } catch (error) { addLog('Не удалось открыть файл: ' + errorMessage(error)); }
   }
   function cancelSearch() {
-    cancelled = true;
+    if (!isRunning.value || stopping.value) return;
+    stopping.value = true;
+    if (progress.value) progress.value.stopped = true;
     if (activeTabId) searchService.cancelSearch(activeTabId);
     activeReport?.cancel();
     addLog(mode.value === 'report' ? 'Останавливаем сбор и сохраняем найденное…' : 'Останавливаем поиск…');
@@ -66,25 +70,36 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
     if (prepared?.duplicates) addLog(`Повторяющихся значений объединено: ${prepared.duplicates}.`);
     if (prepared && !prepared.seeds.length) { addLog('Для отчётов укажите хотя бы один точный идентификатор.'); return; }
     isRunning.value = true;
-    cancelled = false;
+    stopping.value = false;
+    progress.value = null;
     activeTabId = 'package-' + nextBatchId();
     try {
       const folder = await fileService.openFolder();
-      if (!folder || cancelled) { addLog('Пакетный поиск отменён.'); return; }
+      if (!folder || stopping.value) { addLog('Пакетный поиск отменён.'); return; }
+      progress.value = new BatchProgress(prepared?.seeds.length ?? queries.length);
       addLog('Результаты будут сохранены: ' + folder);
       if (prepared) {
         await runBatchReports({ seeds: prepared.seeds, folder, fileService,
           createService: () => new ReportService(),
-          isCancelled: () => cancelled, onLog: addLog, onActiveService: service => { activeReport = service; } });
+          progress: progress.value, isCancelled: () => stopping.value, onLog: addLog, onActiveService: service => { activeReport = service; } });
         return;
       }
       await runBatchSearch({
         id: activeTabId, queries, field, formats: selectedFormats, folder, searchService, fileService,
         exportResults: exportSearchResults,
-        isCancelled: () => cancelled, onLog: addLog,
+        progress: progress.value, isCancelled: () => stopping.value, onLog: addLog,
       });
-    } catch (error) { addLog('Не удалось выполнить поиск: ' + errorMessage(error)); }
-    finally { activeTabId = null; activeReport = null; isRunning.value = false; }
+    } catch (error) {
+      if (progress.value) progress.value.interrupted = true;
+      addLog('Не удалось выполнить поиск: ' + errorMessage(error));
+    } finally {
+      const job = progress.value;
+      if (job && !job.interrupted && job.processed < job.total) job.stopped = true;
+      activeTabId = null;
+      activeReport = null;
+      isRunning.value = false;
+      stopping.value = false;
+    }
   }
   function resetState() {
     if (isRunning.value) return;
@@ -93,7 +108,8 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
     formats.value = createFormatSelection();
     mode.value = 'search';
     logs.value = [];
+    progress.value = null;
     fileService.clear();
   }
-  return { queryText, searchField, formats, mode, logs, isRunning, setQuery, addLog, toggleFormat, openFile, runSearch, cancelSearch, resetState };
+  return { queryText, searchField, formats, mode, logs, isRunning, stopping, progress, setQuery, addLog, toggleFormat, openFile, runSearch, cancelSearch, resetState };
 });

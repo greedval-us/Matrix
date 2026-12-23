@@ -8,6 +8,7 @@ import type { SearchResultsState } from '../../composables/useSearchResults';
 
 const props = defineProps<{
   tabId: number;
+  tabular: boolean;
   state: SearchResultsState;
   viewport: HTMLElement | null;
 }>();
@@ -40,7 +41,7 @@ defineExpose({ showSource });
       <div v-if="beforeAvailable" ref="before" class="h-2" aria-hidden="true" />
       <div v-for="{ position, base } in blocks" :key="`${source.source}:${position}`" :data-position="position"
       >
-        <SearchSourceCard :base="base" :continuation="position > 0" :record-offset="position"
+        <SearchSourceCard :tabular="tabular" :base="base" :continuation="position > 0" :record-offset="position"
           :record-count="source.recordCount" :expanded="expanded" :copied="copied" :field-label="fieldLabel"
           hide-save @copy="copyValue" @toggle-details="expanded = $event" />
       </div>

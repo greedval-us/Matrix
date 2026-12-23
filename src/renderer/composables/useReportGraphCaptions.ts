@@ -42,7 +42,6 @@ export function useReportGraphCaptions(
   })));
 
   const denseScene = computed(() => visibleNodes.value.length >= DENSE_NODE_COUNT || scene.value.edges.length >= DENSE_EDGE_COUNT);
-  const denseReport = computed(() => graph().nodes.length >= DENSE_NODE_COUNT || graph().edges.length >= DENSE_EDGE_COUNT);
   const edgeLabels = computed(() => scene.value.edges.map(({ from, to, sourceIds }) => {
     const names = sourceIds.map(sourceName);
     const numbers = sourceIds.map((id) => sourceNumbers.value.get(id) ?? 0);
@@ -107,7 +106,7 @@ export function useReportGraphCaptions(
   })));
 
   return {
-    nodeCaptions, denseScene, denseReport, edgeLabels, edgeIsSelected, visibleSources, sourceName,
+    nodeCaptions, denseScene, edgeLabels, edgeIsSelected, visibleSources, sourceName,
     compactLegend, visibleBadges, edgePaths, showField, inverseScale, labelPositions, nodeLabelTransform,
   };
 }

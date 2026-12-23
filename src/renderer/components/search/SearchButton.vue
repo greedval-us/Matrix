@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Search, Square, Download, LoaderCircle, FileText } from 'lucide-vue-next';
+import { Search, Square, Download, LoaderCircle, Network } from 'lucide-vue-next';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
 import { exportSearchResults, type EXPORT_FORMATS } from '../../services/export/exportFormats.ts';
 const props = defineProps<{ tabId: number }>();
@@ -47,10 +47,10 @@ function handleSearch() {
 </script>
 
 <template>
-  <div class="space-y-3">
+  <div class="query-actions">
     <button
       type="submit"
-      class="mx-button mx-button-primary search-primary-action w-full !py-3"
+      class="mx-button mx-button-primary search-primary-action w-full"
       :disabled="(!hasSearchValue && !loading) || reportLoading"
       @click.prevent="handleSearch"
     >
@@ -68,12 +68,13 @@ function handleSearch() {
     </button>
     <button
       type="button"
-      class="mx-button report-start-action w-full !py-3"
+      class="mx-button report-start-action w-full"
+      title="Собрать отчёт и построить граф связей"
       :disabled="!canCollectReport || loading || reportLoading || Boolean(reportState?.saving)"
       @click="searchUI.collectReport(tabId)"
     >
       <LoaderCircle v-if="reportLoading" aria-hidden="true" class="h-4 w-4 animate-spin" />
-      <FileText v-else aria-hidden="true" class="h-4 w-4 text-matrix-accent" />
+      <Network v-else aria-hidden="true" class="h-4 w-4 text-matrix-accent" />
       {{ reportLoading ? 'Собираем отчёт…' : 'Собрать отчёт' }}
     </button>
     <p v-if="hasSearchValue && !canCollectReport && !reportLoading && !loading" class="text-xs leading-5 text-matrix-muted">
@@ -108,7 +109,13 @@ function handleSearch() {
 </template>
 
 <style scoped>
-.search-primary-action { min-height: 48px; border-radius: 12px; }
+.query-actions { display: grid; gap: 10px; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .query-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .query-actions > p { grid-column: 1 / -1; }
+  .search-export-controls { grid-column: 1 / -1; padding-top: 0; }
+}
+.search-primary-action, .report-start-action { min-height: calc(var(--mx-control-height) + 4px); }
 .search-enter-key { background: rgb(var(--mx-on-accent-rgb) / 0.16); }
 .search-export-controls .mx-input, .search-export-controls .mx-button { min-height: 38px; }
 </style>

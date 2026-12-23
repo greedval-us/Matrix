@@ -1,10 +1,11 @@
 const RECORDS_PER_BLOCK = 6;
 
 // The in-memory list also needs one header for a source without rows.
-export function* searchBlocks(count: number, includeEmpty = false) {
+export function* searchBlocks(count: number, includeEmpty = false, tabular = false) {
+  const size = tabular ? SHIFT_ROWS : RECORDS_PER_BLOCK;
   if (count === 0 && includeEmpty) yield { start: 0, end: 0 };
-  for (let start = 0; start < count; start += RECORDS_PER_BLOCK) {
-    yield { start, end: Math.min(start + RECORDS_PER_BLOCK, count) };
+  for (let start = 0; start < count; start += size) {
+    yield { start, end: Math.min(start + size, count) };
   }
 }
 

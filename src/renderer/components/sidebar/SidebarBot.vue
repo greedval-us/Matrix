@@ -6,7 +6,7 @@ const modalsStore = useModalsStore();
 </script>
 
 <template>
-  <div class="quick-actions px-2 py-2">
+  <div class="quick-actions px-2 py-1">
     <button
       class="quick-action"
       :class="{ 'is-collapsed': collapsed }"
@@ -37,10 +37,10 @@ const modalsStore = useModalsStore();
   min-height: var(--sidebar-row-height, 40px);
   align-items: center;
   gap: 11px;
-  padding: var(--sidebar-row-padding, 9px) 14px;
+  padding: var(--sidebar-row-padding) 11px;
   border-radius: 10px;
   color: rgb(var(--mx-muted-rgb));
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   text-align: left;
   overflow: hidden;

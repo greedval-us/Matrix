@@ -24,8 +24,8 @@ watch(additionalSelected, (count, previousCount) => {
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div class="grid grid-cols-2 gap-2">
+  <div class="space-y-2">
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
       <SearchFieldOption
         v-for="option in primaryOptions"
         :key="option.type"
@@ -42,13 +42,13 @@ watch(additionalSelected, (count, previousCount) => {
         :aria-controls="'additional-fields-' + tabId"
         @click="expanded = !expanded"
       >
-        <span>Другие поля<span v-if="additionalSelected" class="ml-2 text-matrix-accent">{{ additionalSelected }} выбрано</span></span>
+        <span>Другие поля<span v-if="additionalSelected" class="ml-2 text-matrix-accent">Выбрано {{ additionalSelected }}</span></span>
         <ChevronDown aria-hidden="true" class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': expanded }" />
       </button>
       <Transition name="search-options">
         <div v-show="expanded" :id="'additional-fields-' + tabId" :inert="!expanded" class="search-options">
           <div class="search-options-clip">
-            <div class="grid grid-cols-2 gap-2 p-1.5">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 p-1.5">
               <SearchFieldOption
                 v-for="option in additionalOptions"
                 :key="option.type"

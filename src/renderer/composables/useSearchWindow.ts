@@ -6,6 +6,7 @@ import type { SearchService } from '../services/SearchService';
 
 interface WindowOptions {
   tabId: number;
+  tabular: boolean;
   state: Pick<SearchResultsState, 'largeResults' | 'activeBase'>;
   viewport: HTMLElement | null;
 }
@@ -25,7 +26,7 @@ export function useSearchWindow(props: WindowOptions, read: SearchService['readR
   const blocks = computed(() => {
     if (!source.value) return [];
     const result = [];
-    for (const { start: offset, end } of searchBlocks(windowRows.value.length)) {
+    for (const { start: offset, end } of searchBlocks(windowRows.value.length, false, props.tabular)) {
       result.push({
         position: start.value + offset,
         base: { ...source.value, data: windowRows.value.slice(offset, end) },

@@ -1,3 +1,4 @@
+import type { BatchObserver } from '../BatchProgress';
 import type { ReportCollector, Report } from './reportTypes';
 import { errorMessage } from '../../utils/errorMessage.ts';
 import { createBatchReportWriter, type BatchOutput } from './batchReportWriter.ts';
@@ -10,14 +11,16 @@ import {
 
 export type { ReportCollector, Report };
 
-export function prepareBatchReportSeeds(field: SearchField, queries: string[]) {
-  const seeds = [];
+// The preview only needs counts. Build full report queries when the user starts a job.
+export function inspectBatchReportSeeds(field: SearchField, queries: readonly string[], onSeed?: (value: string) => void) {
   const seen = new Set<string>();
   let duplicates = 0;
   let invalid = 0;
+  let firstInvalid: string | undefined;
   for (const rawValue of queries) {
     const value = canonicalizeReportIdentifier(field, rawValue);
     if (!value) {
+      firstInvalid ??= rawValue;
       invalid++;
       continue;
     }
@@ -27,15 +30,24 @@ export function prepareBatchReportSeeds(field: SearchField, queries: string[]) {
       continue;
     }
     seen.add(fingerprint);
-    seeds.push({ value, query: getReportSeedQuery({ [field]: value }) });
+    onSeed?.(value);
   }
+  return { count: seen.size, duplicates, invalid, firstInvalid };
+}
+
+type Seed = { value: string; query: ReturnType<typeof getReportSeedQuery> };
+
+export function prepareBatchReportSeeds(field: SearchField, queries: readonly string[]) {
+  const seeds: Seed[] = [];
+  const { duplicates, invalid } = inspectBatchReportSeeds(field, queries, value => {
+    seeds.push({ value, query: getReportSeedQuery({ [field]: value }) });
+  });
   return { seeds, duplicates, invalid };
 }
 
-type Seed = ReturnType<typeof prepareBatchReportSeeds>['seeds'][number];
-
 interface BatchOptions extends BatchOutput {
   seeds: readonly Seed[];
+  progress?: BatchObserver;
   isCancelled(): boolean;
   onLog(message: string): void;
   onActiveService?(service: ReportCollector | null): void;
@@ -68,7 +80,7 @@ function logSaved(name: string, report: Report, log: BatchOptions['onLog']) {
 }
 
 export async function runBatchReports(options: BatchOptions) {
-  const { seeds, isCancelled, onLog } = options;
+  const { seeds, isCancelled, onLog, progress } = options;
   const write = createBatchReportWriter(options);
   let stopped = false;
   for (const [index, seed] of seeds.entries()) {
@@ -78,7 +90,9 @@ export async function runBatchReports(options: BatchOptions) {
     let report: Report;
     try { report = await collectSeed(seed, options); }
     catch (error) {
-      if (!isCancelled()) onLog(`Ошибка отчёта ${sequence}: ${errorMessage(error)}`);
+      if (isCancelled()) break;
+      progress?.itemFinished('failed');
+      onLog(`Ошибка отчёта ${sequence}: ${errorMessage(error)}`);
       continue;
     }
 
@@ -87,8 +101,14 @@ export async function runBatchReports(options: BatchOptions) {
       onLog('Текущий отчёт остановлен до получения данных. Файл не создан.');
       break;
     }
-    try { logSaved(await write(report, sequence), report, onLog); }
-    catch (error) { onLog(`Не удалось сохранить отчёт ${sequence}: ${errorMessage(error)}`); }
+    try {
+      logSaved(await write(report, sequence), report, onLog);
+      progress?.fileSaved();
+      progress?.itemFinished(report.complete ? 'success' : 'partial');
+    } catch (error) {
+      progress?.itemFinished('failed');
+      onLog(`Не удалось сохранить отчёт ${sequence}: ${errorMessage(error)}`);
+    }
     if (stopped) break;
   }
   onLog(stopped || isCancelled()

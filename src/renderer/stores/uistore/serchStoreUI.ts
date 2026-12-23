@@ -146,6 +146,7 @@ export const useSearchUIStore = defineStore('searchUI', () => {
     collectReport: reports.collect,
     cancelReport: reports.cancel,
     expandReport: reports.expand,
+    collapseReport: reports.collapse,
     saveCollectedReport: reports.save,
     setActiveBase,
     getActiveBase,

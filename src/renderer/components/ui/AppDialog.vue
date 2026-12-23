@@ -15,8 +15,9 @@ export function finishDialogLeave(element: Element) {
 
 <script setup lang="ts">
 import { ref, onMounted, useId } from 'vue';
-import { X } from 'lucide-vue-next';
-const props = defineProps({ title: { type: String, required: true }, busy: { type: Boolean, default: false } });
+import { X, type LucideIcon } from 'lucide-vue-next';
+import IconButton from './IconButton.vue';
+const props = defineProps<{ title: string; busy?: boolean; formLayout?: boolean; icon?: LucideIcon }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const titleId = useId();
@@ -31,16 +32,24 @@ onMounted(() => {
 <template>
   <dialog
     ref="dialog"
+    :class="{ 'form-dialog': formLayout }"
     :aria-labelledby="titleId"
     class="mx-panel mx-dialog m-auto max-h-[85vh] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto p-7 text-matrix-text"
     @cancel.prevent="!props.busy && emit('close')"
   >
     <header class="mb-5 flex items-center justify-between gap-4">
-      <h2 :id="titleId" class="text-lg font-semibold tracking-tight">{{ title }}</h2>
-      <button type="button" class="mx-icon-button" aria-label="Закрыть окно" :disabled="busy" @click="emit('close')">
-        <X aria-hidden="true" class="h-4 w-4" />
-      </button>
+      <h2 :id="titleId" class="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <component :is="icon" v-if="icon" aria-hidden="true" class="text-matrix-accent" :size="19" />
+        {{ title }}
+      </h2>
+      <IconButton :icon="X" label="Закрыть окно" :disabled="busy" @click="emit('close')" />
     </header>
     <slot />
   </dialog>
 </template>
+
+<style scoped>
+.form-dialog[open] { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.form-dialog > header { margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--mx-border); }
+.form-dialog h2 { font-size: 16px; }
+</style>

@@ -80,7 +80,26 @@ test('batch search preserves repeated queries in separate files and labels parti
     ),
   );
   assert.ok(store.logs.some((log) => log.includes('выдача частичная')));
+  assert.equal(store.progress?.total, 2);
+  assert.equal(store.progress?.processed, 2);
+  assert.equal(store.progress?.partial, 2);
+  assert.equal(store.progress?.files, 2);
   assert.equal(store.isRunning, false);
+});
+
+test('batch progress counts failures independently of files and never reports a cancelled dialog as a job', async () => {
+  const { store } = setup({ run: async () => { throw new Error('offline'); } });
+  store.queryText = '79000000000\n79000000001';
+  await store.runSearch();
+  assert.equal(store.progress?.failed, 2);
+  assert.equal(store.progress?.processed, 2);
+  assert.equal(store.progress?.files, 0);
+  store.resetState();
+  assert.equal(store.progress, null);
+  const cancelled = setup({ openFolder: async () => null }).store;
+  cancelled.queryText = '79000000000';
+  await cancelled.runSearch();
+  assert.equal(cancelled.progress, null);
 });
 
 test('batch export reports a server result limit independently of index progress', async () => {

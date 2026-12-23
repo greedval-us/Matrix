@@ -33,6 +33,30 @@ test('settings preserve redacted key semantics and recover after failure', async
   assert.equal(settings.busy.value, false);
 });
 
+test('editing the tested endpoint clears old feedback and reset restores only the public settings', async () => {
+  const settings = useConnectionSettings({
+    searchAPI: {
+      getConfig: async () => config({ endpoint: 'preview:50051', hasApiKey: true }),
+      setConfig: async () => { throw new Error('unexpected save'); },
+      testConnection: async () => indexStatus(),
+    },
+  });
+  await settings.loadConfig();
+  assert.equal(settings.dirty.value, false);
+  await settings.testConnection();
+  assert.ok(settings.indexStatus.value);
+  settings.config.value.endpoint = 'draft:50051';
+  assert.equal(settings.indexStatus.value, null);
+  assert.equal(settings.message.value, '');
+  settings.config.value.apiKey = 'temporary';
+  assert.equal(settings.dirty.value, true);
+  settings.resetDraft();
+  assert.equal(settings.config.value.endpoint, 'preview:50051');
+  assert.equal(settings.config.value.apiKey, '');
+  assert.equal(settings.config.value.hasApiKey, true);
+  assert.equal(settings.dirty.value, false);
+});
+
 test('settings prevent overlapping saves and retain the draft after rejection', async () => {
   const { promise, reject } = Promise.withResolvers<PublicConfig>();
   let calls = 0;

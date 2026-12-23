@@ -132,9 +132,10 @@ function rowHighlight(row: Row) {
 .records-row { background-color: var(--records-row-surface, transparent); }
 .records-row-assigned { --records-row-surface: var(--mx-warning-surface); }
 .records-row-realized { --records-row-surface: var(--mx-success-surface); }
-.records-row:hover, .records-row-expanded {
+.records-row:focus-within, .records-row:hover, .records-row-expanded {
   background-color: color-mix(in srgb, var(--records-row-surface, var(--mx-panel)) 74%, var(--mx-raised));
 }
+.records-row-expanded > :first-child, .records-row:focus-within > :first-child { box-shadow: inset 3px 0 var(--mx-accent); }
 .records-cell { padding: 4px 10px; border-bottom: 1px solid rgb(var(--mx-border-rgb) / .7); vertical-align: middle; }
 .records-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.45; }
 .records-cell[data-field="fio"] { font-weight: 550; }

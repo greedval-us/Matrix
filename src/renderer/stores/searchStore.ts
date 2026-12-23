@@ -14,19 +14,31 @@ export const useSearchStore = defineStore('search', () => {
     clients: typeof searchService.clients;
     isSearching: typeof searchService.isSearching;
     indexStatus: IndexStatus | null;
+    lastCheck: number | null;
     connectionRevision: number;
   }>({
     clients: searchService.clients,
     isSearching: searchService.isSearching,
     indexStatus: null,
+    lastCheck: null,
     connectionRevision: 0,
   });
-  const createClient = (tabId: TabId) =>
-    withLoading(async () => {
-      const status = await searchService.createClient(tabId);
-      state.indexStatus = status;
+  let checkVersion = 0;
+  async function trackStatus(request: () => Promise<IndexStatus>) {
+    const version = ++checkVersion;
+    try {
+      const status = await request();
+      if (version === checkVersion) state.indexStatus = status;
       return status;
-    });
+    } catch (error) {
+      if (version === checkVersion) state.indexStatus = null;
+      throw error;
+    } finally {
+      if (version === checkVersion) state.lastCheck = Date.now();
+    }
+  }
+  const createClient = (tabId: TabId) =>
+    withLoading(() => trackStatus(() => searchService.createClient(tabId)));
   const destroyClient = (tabId: TabId) => withLoading(() => searchService.destroyClient(tabId));
   const search = (tabId: TabId, payload: SearchQuery, options?: SearchOptions) =>
     searchService.search(tabId, payload, options);
@@ -36,14 +48,14 @@ export const useSearchStore = defineStore('search', () => {
   const getConfig = () => searchService.getConfig();
   async function setConfig(config: ConnectionDraft) {
     const saved = await searchService.setConfig(config);
+    checkVersion++;
+    state.indexStatus = null;
+    state.lastCheck = null;
     state.connectionRevision++;
     return saved;
   }
   const testConnection = (config: ConnectionDraft) => searchService.testConnection(config);
-  async function getIndexStatus() {
-    state.indexStatus = await searchService.getIndexStatus();
-    return state.indexStatus;
-  }
+  const getIndexStatus = () => trackStatus(() => searchService.getIndexStatus());
   return {
     state: publicState,
     searchService,

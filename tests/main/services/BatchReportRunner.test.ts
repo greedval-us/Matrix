@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   prepareBatchReportSeeds,
+  inspectBatchReportSeeds,
   runBatchReports,
 } from '../../../src/renderer/services/report/batchReportRunner.ts';
 
@@ -35,6 +36,8 @@ function options(overrides: Partial<BatchOptions> = {}) {
 }
 
 test('batch report seeds canonicalize phone and document formatting while excluding masks and names', () => {
+  const preview = inspectBatchReportSeeds('number', ['70000000000', '+7 (000) 000-00-00', '%', 'abc']);
+  assert.deepEqual(preview, { count: 1, duplicates: 1, invalid: 2, firstInvalid: '%' });
   const phones = prepareBatchReportSeeds('number', [
     '70000000000',
     '+7 (000) 000-00-00',
