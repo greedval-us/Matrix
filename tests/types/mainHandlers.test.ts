@@ -1,12 +1,12 @@
 import type { Handlers, SearchEvents } from '../../src/main/ipc/handlers';
-import { IPC_CHANNELS as channels } from '../../src/shared/constants/ipcChannels.js';
+import { IPC_CHANNELS as channels } from '../../src/shared/constants/ipcChannels.ts';
 
 type Records = Handlers<'records'>;
-const remove: Records[typeof channels.records.deleteRecord] = async (_, { rowId }) => {
+const remove: Records[typeof channels.records.deleteRecord] = async (_, { rowId }): Promise<{ deleted: true }> => {
   rowId.toUpperCase();
   // @ts-expect-error Row identifiers are strings, including large unsigned IDs.
   rowId.toFixed();
-  return { deleted: true as const };
+  return { deleted: true };
 };
 void remove;
 

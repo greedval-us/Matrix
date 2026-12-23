@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SEARCH_FIELD_OPTIONS } from '../../constants/searchFields.js';
+import type { SEARCH_FIELD_OPTIONS } from '../../constants/searchFields.ts';
 
 defineProps<{ option: typeof SEARCH_FIELD_OPTIONS[number]; selected?: boolean }>();
 defineEmits<{ toggle: [] }>();

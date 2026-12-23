@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatResultCount } from '../../constants/resultPresentation.js';
+import { controlValue } from '../../formEvents.ts';
+import { formatResultCount } from '../../constants/resultPresentation.ts';
 withDefaults(defineProps<{
   types: string[];
   selectedType: string;
@@ -15,7 +16,7 @@ const emit = defineEmits<{ filter: [type: string] }>();
     <label class="flex max-w-full items-center gap-3 text-sm">
       <span class="shrink-0 font-medium text-matrix-secondary">Тип источника</span>
       <select :value="selectedType" class="mx-input !min-h-9 !w-auto max-w-full !py-1.5"
-        @change="emit('filter', ($event.target as HTMLSelectElement).value)">
+        @change="emit('filter', controlValue($event))">
         <option v-for="type in types" :key="type">{{ type }}</option>
       </select>
     </label>

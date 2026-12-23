@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { CATALOG_PAGE_SIZE } from '../../utils/catalog.js';
-import { formatResultCount } from '../../constants/resultPresentation.js';
+import { CATALOG_PAGE_SIZE } from '../../utils/catalog.ts';
+import { formatResultCount } from '../../constants/resultPresentation.ts';
 
 const props = defineProps<{ page: number; pageCount: number; total: number; loading?: boolean }>();
 const emit = defineEmits<{ page: [page: number] }>();

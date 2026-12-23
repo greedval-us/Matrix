@@ -1,10 +1,13 @@
-import { nextTick, shallowRef, watch } from 'vue';
+import { nextTick, shallowRef, watch, type ShallowRef } from 'vue';
 import type { RecordsState, Row } from '../services/records/recordsTypes';
 
 type TableContext = Pick<RecordsState, 'rows' | 'page' | 'query' | 'filters' | 'sort'> & { pageSize: number };
 
-export function useRecordDetails(props: Readonly<TableContext>, loadFiles: (row: Row) => void) {
-  const viewport = shallowRef<HTMLElement | null>(null);
+export function useRecordDetails(
+  props: Readonly<TableContext>,
+  loadFiles: (row: Row) => void,
+  viewport: Readonly<ShallowRef<HTMLElement | null>>,
+) {
   const viewportWidth = shallowRef(Infinity);
   const expandedId = shallowRef<string | null>(null);
 
@@ -45,5 +48,5 @@ export function useRecordDetails(props: Readonly<TableContext>, loadFiles: (row:
     }
   }
 
-  return { viewport, viewportWidth, expandedId, toggleDetails };
+  return { viewportWidth, expandedId, toggleDetails };
 }

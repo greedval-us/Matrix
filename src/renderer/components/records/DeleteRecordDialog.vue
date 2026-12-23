@@ -2,7 +2,7 @@
 import type { Row } from '../../services/records/recordsTypes';
 import { Trash2 } from 'lucide-vue-next';
 import AppDialog from '../ui/AppDialog.vue';
-import { attachmentCount } from '../../utils/records.js';
+import { attachmentCount } from '../../utils/records.ts';
 const props = withDefaults(defineProps<{ row: Row; busy?: boolean; error?: string }>(), { error: '' });
 const emit = defineEmits<{ confirm: []; close: [] }>();
 function close() { if (!props.busy) emit('close'); }

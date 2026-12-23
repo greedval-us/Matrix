@@ -1,6 +1,6 @@
 import type { Filters, PageRequest, RecordsGateway, RecordsState } from './recordsTypes';
-import { RECORDS_PAGE_SIZES, RECORDS_SEARCH_DELAY_MS, RECORDS_QUERY_MAX_LENGTH } from '../../../shared/constants/records.js';
-import { normalizeControlFilters } from '../../../shared/constants/controlRecord.js';
+import { RECORDS_PAGE_SIZES, RECORDS_SEARCH_DELAY_MS, RECORDS_QUERY_MAX_LENGTH } from '../../../shared/constants/records.ts';
+import { normalizeControlFilters } from '../../../shared/constants/controlRecord.ts';
 import { recordsErrorMessage } from './recordsOperationContext.ts';
 
 export const getLastRecordsPage = (total: number, pageSize: number) => Math.max(1, Math.ceil(total / pageSize));

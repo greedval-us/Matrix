@@ -1,7 +1,7 @@
 import type { Capabilities__Output } from '../../../.cache/proto/matrix/records/v1/Capabilities';
 import type { Column__Output } from '../../../.cache/proto/matrix/records/v1/Column';
-import type { IPC_CHANNELS as channels } from '../constants/ipcChannels.js';
-import type { RecordUpdate } from '../recordUpdate.js';
+import type { IPC_CHANNELS as channels } from '../constants/ipcChannels.ts';
+import type { RecordUpdate } from '../recordUpdate.ts';
 import type { SaveResult } from './files';
 
 export type Capabilities = Omit<Capabilities__Output, 'column_filters'> & { columnFilters: boolean };

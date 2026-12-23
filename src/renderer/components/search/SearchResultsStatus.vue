@@ -2,8 +2,8 @@
 import type { SearchMeta } from '../../../shared/ipc/search';
 import { LoaderCircle, Database, AlertTriangle } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { formatResultCount } from '../../constants/resultPresentation.js';
-import { describeSearchCoverage, getSearchCoverage } from '../../utils/searchCoverage.js';
+import { formatResultCount } from '../../constants/resultPresentation.ts';
+import { describeSearchCoverage, getSearchCoverage } from '../../utils/searchCoverage.ts';
 const props = withDefaults(defineProps<{
   hasSearched?: boolean;
   loading?: boolean;

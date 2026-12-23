@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { APP_DISPLAY_NAME } from '../../../shared/constants/appDisplayName.js';
+import { APP_DISPLAY_NAME } from '../../../shared/constants/appDisplayName.ts';
 
 defineProps({ collapsed: Boolean });
 </script>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { controlValue } from '../../formEvents.ts';
 import { X, LoaderCircle } from 'lucide-vue-next';
 import { useTabStore, type Tab } from '../../stores/tabStore';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
@@ -21,7 +22,7 @@ const searchUI = useSearchUIStore();
       :value="tabStore.state.editTitle"
       class="mx-input !w-36 !py-1 text-xs"
       aria-label="Название вкладки"
-      @input="tabStore.updateEditTitle(($event.target as HTMLInputElement).value)"
+      @input="tabStore.updateEditTitle(controlValue($event))"
       @keyup.enter="tabStore.finishEdit(tab)"
       @blur="tabStore.finishEdit(tab)"
       autofocus

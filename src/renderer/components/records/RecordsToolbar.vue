@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { controlValue } from '../../formEvents.ts';
 import type { Column, RecordsState } from '../../services/records/recordsTypes';
 import { computed, useId } from 'vue';
 import { ArrowDown, ArrowUp, ListFilter, Plus, RefreshCw, Search, X } from 'lucide-vue-next';
-import { RECORDS_QUERY_MAX_LENGTH } from '../../../shared/constants/records.js';
+import { RECORDS_QUERY_MAX_LENGTH } from '../../../shared/constants/records.ts';
 
 const props = withDefaults(defineProps<{
   query?: string;
@@ -33,7 +34,7 @@ const sortableColumns = computed(() => props.columns.filter(column => column.sor
         autocomplete="off"
         class="mx-input records-search-input"
         placeholder="Поиск по таблице"
-        @input="emit('query', ($event.target as HTMLInputElement).value)"
+        @input="emit('query', controlValue($event))"
       />
       <button
         v-if="query"
@@ -52,7 +53,7 @@ const sortableColumns = computed(() => props.columns.filter(column => column.sor
     </button>
     <div v-if="sortableColumns.length" class="records-sort-control">
       <select class="mx-input records-sort-select" aria-label="Поле сортировки" :value="sort?.key ?? ''"
-        :disabled="loading" @change="emit('sort', ($event.target as HTMLSelectElement).value)">
+        :disabled="loading" @change="emit('sort', controlValue($event))">
         <option value="" disabled>Сортировка</option>
         <option v-for="column in sortableColumns" :key="column.key" :value="column.key">{{ column.label }}</option>
       </select>

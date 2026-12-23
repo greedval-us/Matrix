@@ -1,5 +1,5 @@
-import { normalizeControlValues } from '../../../shared/constants/controlRecord.js';
-import type { RecordUpdate } from '../../../shared/recordUpdate.js';
+import { normalizeControlValues } from '../../../shared/constants/controlRecord.ts';
+import type { RecordUpdate } from '../../../shared/recordUpdate.ts';
 
 export type Values = RecordUpdate['values'];
 type SaveCommand =

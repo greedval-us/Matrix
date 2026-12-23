@@ -1,6 +1,6 @@
 import type { Note } from '../../shared/ipc/desktop';
 import { defineStore } from 'pinia';
-import { NotesService } from '../services/NotesService.js';
+import { NotesService } from '../services/NotesService.ts';
 import { usePendingOperations } from './usePendingOperations.ts';
 
 export const useNotesStore = defineStore('notes', () => {

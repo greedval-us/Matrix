@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useTemplateRef, watch } from 'vue';
 import { ArrowDown, ArrowUp, Database } from 'lucide-vue-next';
-import { CATALOG_COLUMNS as columns, SORT_ASCENDING } from '../../utils/catalog.js';
-import { SOURCE_AVAILABLE_TRUST, formatResultCount } from '../../constants/resultPresentation.js';
+import { CATALOG_COLUMNS as columns, SORT_ASCENDING } from '../../utils/catalog.ts';
+import { SOURCE_AVAILABLE_TRUST, formatResultCount } from '../../constants/resultPresentation.ts';
 import type { CatalogRow } from '../../../shared/ipc/search';
 
 type SortKey = typeof columns[number]['key'];

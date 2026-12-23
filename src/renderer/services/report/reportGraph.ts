@@ -1,5 +1,5 @@
-import { reportIdentifierKey } from '../../../shared/utils/reportIdentifiers.js';
-import { getReportSearchValues } from '../../utils/reportSearchSummary.js';
+import { reportIdentifierKey } from '../../../shared/utils/reportIdentifiers.ts';
+import { getReportSearchValues } from '../../utils/reportSearchSummary.ts';
 
 import type { Report, ReportGraph, ReportSeed } from './reportTypes';
 

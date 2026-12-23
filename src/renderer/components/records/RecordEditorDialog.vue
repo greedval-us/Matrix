@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { controlValue } from '../../formEvents.ts';
 import { computed, useId } from 'vue';
 import type { Editor } from '../../services/records/recordEdit';
 import { Save } from 'lucide-vue-next';
 import AppDialog from '../ui/AppDialog.vue';
-import { CONTROL_RECORD_FIELDS } from '../../../shared/constants/controlRecord.js';
+import { CONTROL_RECORD_FIELDS } from '../../../shared/constants/controlRecord.ts';
 
 const props = withDefaults(defineProps<{ editor: Editor; busy?: boolean; error?: string }>(), { error: '' });
 const emit = defineEmits<{ change: [key: string, value: string]; save: []; close: [] }>();
@@ -22,14 +23,14 @@ function save() { if (!props.busy) emit('save'); }
           :class="{ 'record-editor-wide': field.type === 'textarea' && field.key !== 'date_of_birth' }">
           <label :for="`${formId}-${field.key}`" class="record-editor-label">{{ field.label }}</label>
           <textarea v-if="field.type === 'textarea'" :id="`${formId}-${field.key}`" :name="field.key" class="mx-input record-editor-textarea" :value="editor.values[field.key] ?? ''" :disabled="busy" :rows="field.key === 'date_of_birth' ? 1 : 3"
-            @input="emit('change', field.key, ($event.target as HTMLTextAreaElement).value)" />
+            @input="emit('change', field.key, controlValue($event))" />
           <select v-else-if="field.type === 'select'" :id="`${formId}-${field.key}`" :name="field.key"
             class="mx-input" :value="editor.values[field.key] ?? ''" :disabled="busy"
-            @change="emit('change', field.key, ($event.target as HTMLSelectElement).value)">
+            @change="emit('change', field.key, controlValue($event))">
             <option v-for="value in field.options" :key="value" :value="value">{{ value }}</option>
           </select>
           <input v-else :id="`${formId}-${field.key}`" :name="field.key" class="mx-input" :type="field.type" :value="editor.values[field.key] ?? ''" :disabled="busy" :autofocus="index === 0" v-bind="field.type === 'date' ? { min: '1000-01-01', max: '9999-12-31' } : {}"
-            @input="emit('change', field.key, ($event.target as HTMLInputElement).value)" />
+            @input="emit('change', field.key, controlValue($event))" />
         </div>
       </div>
       <p v-if="error" :id="`${formId}-error`" class="mx-alert text-sm" role="alert">{{ error }}</p>

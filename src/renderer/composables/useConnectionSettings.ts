@@ -1,6 +1,7 @@
+import { errorMessage } from '../utils/errorMessage.ts';
 import type { IndexStatus, PublicConfig } from '../../shared/ipc/search';
 import { computed, ref, shallowRef, type Ref } from 'vue';
-import { DEFAULT_SERVER_CONFIG } from '../../shared/constants/serverConfig.js';
+import { DEFAULT_SERVER_CONFIG } from '../../shared/constants/serverConfig.ts';
 import { useSearchStore } from '../stores/searchStore.ts';
 
 type ConnectionForm = Pick<PublicConfig, 'endpoint' | 'hasApiKey' | 'hasBundledCertificate'> & { apiKey: string };
@@ -29,7 +30,7 @@ export function useConnectionSettings({ searchAPI = useSearchStore() }: { search
   }
 
   function showError(reason: unknown) {
-    error.value = reason instanceof Error ? reason.message : String(reason);
+    error.value = errorMessage(reason);
   }
 
   async function loadConfig() {

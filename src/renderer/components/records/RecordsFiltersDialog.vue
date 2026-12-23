@@ -3,7 +3,7 @@ import type { Column, Filters } from '../../services/records/recordsTypes';
 import { recordsErrorMessage } from '../../services/records/recordsOperationContext.ts';
 import { computed, reactive, ref } from 'vue';
 import AppDialog from '../ui/AppDialog.vue';
-import { CONTROL_FILTER_FIELDS, CONTROL_FILTER_MAX_LENGTH, CONTROL_LOCATIONS, normalizeControlFilters } from '../../../shared/constants/controlRecord.js';
+import { CONTROL_FILTER_FIELDS, CONTROL_FILTER_MAX_LENGTH, CONTROL_LOCATIONS, normalizeControlFilters } from '../../../shared/constants/controlRecord.ts';
 
 const props = defineProps<{ columns: Column[]; filters: Filters }>();
 const emit = defineEmits<{ apply: [filters: Filters]; close: [] }>();

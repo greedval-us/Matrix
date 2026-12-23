@@ -4,9 +4,9 @@
 
 The renderer calls narrow APIs exposed by the Electron preload. Components do not own gRPC clients or persisted collections. IPC handlers translate requests; main-process services own transport, filesystem and persistence.
 
-Shared policies contain plain data and functions only. Server defaults and numeric bounds are in `src/shared/constants/serverConfig.js`; search field definitions are in `src/shared/constants/searchItems.js`. Lucide icons live in the renderer. IPC channel names and bridge payload shapes are shared by preload and handlers.
+Shared policies contain plain data and functions only. Server defaults and numeric bounds are in `src/shared/constants/serverConfig.ts`; search field definitions are in `src/shared/constants/searchItems.ts`. Lucide icons live in the renderer. IPC channel names and bridge payload shapes are shared by preload and handlers.
 
-Main-process `grpcConnection` helpers share channel options and API-key metadata between search and records. Their transport lifetimes stay separate: search reuses connections, while records opens a transport per operation. `GrpcRecordsRepository` orchestrates those operations; `recordsProtocol` validates/maps responses, `recordsErrors` translates failures, and `recordsFileTransfer` handles upload/download streams. `recordsTransferPolicy` names the file, batch, chunk and timeout limits used by validation and streaming.
+Main-process `grpcConnection` helpers share channel options and API-key metadata between search and records. `SearchConnection` owns gRPC clients, readiness and reconnection. Search sessions own active streams and their cancellation. `RecordsTransport` opens a connection per records operation and tracks active calls through shutdown. `recordsGrpc.ts` derives unary request and response types from the generated client. `GrpcRecordsRepository` orchestrates operations, `recordsProtocol` validates and maps responses, `recordsErrors` translates failures, and `recordsUpload` and `recordsDownload` manage their respective streams. `recordsTransferPolicy` names the file, batch, chunk and timeout limits used by validation and streaming.
 
 `RecordsService` checks capabilities and delegates to a `RecordsRepository`. `recordsPayload` validates list requests and identifiers, and selects public record and attachment metadata. `recordsLocalFiles` owns the native upload picker. The common `files/saveDownload` adapter writes attachment downloads and search exports to a temporary file before renaming it. It cleans up the stream and file handle while preserving the original failure. Paths and streams stay in main. Main and renderer share `normalizeRecordsCapabilities` to enforce the same strict boolean contract. Renderer file selection commits its path and contents together only after a successful read.
 
@@ -14,13 +14,13 @@ The preload is built as a CommonJS bundle using the existing Vite dependency. El
 
 `src/shared/ipc/desktop.ts` derives request signatures from IPC channel constants and defines the public `Window` APIs. The preload adapter keeps the generic transport private and returns unsubscribe functions for events. When adding a channel, update its contract, bridge, handler and the compile-time examples in `tests/types`. Main-process validation still applies to every untrusted request.
 
-`src/main/ipc/handlers.ts` maps each request to an Electron invoke event, its argument tuple and its synchronous or asynchronous reply. Each handler registers a complete group. Search cancellation uses a separate event listener. The handler implementations remain JavaScript with checked JSDoc so Electron can load them directly.
+`src/main/ipc/handlers.ts` maps each request to an Electron invoke event, its argument tuple and its synchronous or asynchronous reply. Each handler registers a complete group. Search cancellation uses a separate event listener. The handlers are TypeScript modules. The main build preserves their ESM directory structure under `build/main`.
 
 ## State and workflows
 
 All Pinia stores live in `src/renderer/stores` and use TypeScript. Notes, tasks and history reuse the public desktop item types. Their services adapt persistence calls and the stores expose read-only collections. Collection actions use a pending counter and `finally` to keep loading accurate during concurrent operations and errors. The records page keeps its request state in `useRecordsTable`, with lifecycle and concurrency rules in the testable `recordsWorkflow`.
 
-Search UI tabs use numeric IDs. Batch and report services can also open string-named sessions. Search field names come from the generated request type with transport flags and the limit excluded. `tests/types/pinia.test.ts` checks the public store actions, including unsupported fields, formats and ID types.
+Search UI tabs use numeric IDs. Batch and report services can also open string-named sessions. The renderer uses `clients.get(id)` and `isSearching.has(id)` to keep numeric and string IDs distinct. Search field names come from the generated request type with transport flags and the limit excluded. `tests/types/pinia.test.ts` checks the public store actions, including unsupported fields, formats and ID types.
 
 All Vue components, layouts, route views and composables use TypeScript. The client type check includes all Vue files under `src/renderer`. The renderer `RecordsService` implements `RecordsGateway` and converts IPC results to the table model. The model allows legacy cell values and unknown attachment sizes. The IPC contract retains the generated column schema and string field values.
 
@@ -42,10 +42,15 @@ Per-tab report jobs live in `reportTabWorkflow`, separately from ordinary search
 
 Disk searches render at most 36 rows at a time. `searchWindowStart` maps a one-based jump to a zero-based read offset, keeping a full window near either end of the source. The component scrolls to the requested row after rendering and ignores observer callbacks for earlier reads.
 
-`ReportGraph.vue` connects the SVG template and fullscreen dialog to four composables.
+The search lists share block boundaries through `searchBlocks` in `utils/searchWindow.ts`. `useVirtualSearchResults` tracks measurements, keyboard focus and source offsets. `useSearchWindow` requests bounded slices from disk and ignores replies from a previous source.
+
+The SQLite worker stages counts, source descriptions, labels, columns and suggestions in `PendingBatch` until the corresponding inserts commit. `spoolProtocol.ts` validates the decoded rows before exposing them to callers. `exportSpool.ts` streams bounded pages up to each source’s initial record count. Disk and in-memory exports share key lookup, row alignment and CSV escaping in `shared/utils`. Excel uses the same column order while preserving numeric and boolean values.
+
+`ReportGraph.vue` coordinates navigation and the fullscreen dialog. `ReportGraphSurface.vue` draws the SVG and tooltip. `ReportGraphDetails.vue` shows the selected node and its relationships.
 
 - `useReportGraphNavigation` maintains the overview and neighborhood pages, selection and visible edges.
-- `useReportGraphViewport` owns the simulation, camera, gestures, resize observer and animation frame lifecycle.
+- `useReportGraphViewport` coordinates the simulation, pointer gestures, resize observer and animation frames.
+- `useReportGraphCamera` handles projection, zoom, keyboard panning and automatic fitting.
 - `useReportGraphCaptions` measures labels, builds the source legend and projects edges. The pure `placeGraphAnnotations` function prioritizes nodes and badges before collision detection.
 - `useReportGraphPreview` controls pointer and keyboard previews and releases its timeout and Escape listener.
 
@@ -55,9 +60,13 @@ The catalogue store retains the complete source list and applies filtering, sort
 
 ## Export
 
-`reportTypes.ts` defines collection progress, graph snapshots and completed or partial reports. Single and batch exports share `reportExport.js`, which loads the Word writer on demand. Under `services/report/docx`, `reportDocument.ts` selects labels, groups data and builds the report body. `wordMarkup.ts` escapes text and renders paragraphs and tables. `wordPackage.ts` assembles the XML parts, styles and relationships. The outer adapter writes these parts to a DOCX archive.
+`reportTypes.ts` defines collection progress, graph snapshots and completed or partial reports. `batchReportRunner.ts` owns seed order, cancellation and collector lifetime. `batchReportWriter.ts` loads the Word exporter on the first document and preserves the original sequence number after a failed report. Both single and batch exports use `reportExport.ts`. Under `services/report/docx`, `reportDocument.ts` builds the document body from the rows prepared by `reportRows.ts`. The graph and document both use `reportSourceLabels` to distinguish sources with the same name. `wordMarkup.ts` escapes text and renders paragraphs and tables. `wordPackage.ts` assembles the XML parts, styles and relationships. The outer adapter writes these parts to a DOCX archive.
 
-Shared builders construct TXT, CSV, XLSX workbooks and PDF definitions. Existing browser exporters download their output; filesystem exporters return text or bytes. FileService owns dialogs, reading and writing, including binary detection. Format builders do not choose folders or call IPC.
+Shared builders construct TXT, CSV, XLSX workbooks and PDF definitions.
+
+PDF export loads jsPDF on demand. `pdfLayout.ts` describes groups and styles. `pdfRenderer.ts` wraps lines, paginates the report and embeds the used glyphs. During preparation, `npm run build:fonts` compresses the three Roboto 3.011 faces from `src/fonts/roboto` into modules under `.cache/pdf`. Vite bundles the fonts separately. Both adapters share a cache and load regular and medium faces for ordinary exports. Only reports with empty groups request italics. The application includes the Roboto copyright and SIL OFL 1.1 license in `build/public/Roboto-OFL.txt`.
+
+Browser exporters download the output. Filesystem exporters return text or bytes. FileService owns dialogs, reading and writing, including binary detection. Format builders do not choose folders or call IPC.
 
 Exports use the same nonempty-field policy as result cards. CSV and XLSX retain columns populated in any record, keeping empty cells where needed for row alignment. Sources with no populated record fields retain the existing no-data message. DOCX starts with a table of all found searchable values grouped by field, followed by a table of complete record bundles for each concrete database. Identical bundles found in several databases have a row for each database; shared names or identifiers do not merge different records. Actual server aggregates remain explicitly separate rows in the second table with their known or missing database provenance. A brief explanation appears when collection is incomplete; technical history and a duplicate full-record appendix are omitted. The collected report retains its complete records and provenance internally.
 
@@ -65,9 +74,17 @@ To add a field, update its shared descriptor and renderer icon mapping, then che
 
 ## Offline validation
 
-Use Node.js 24 for development and tests. Run `npm run typecheck` to regenerate type-only protobuf bindings under `.cache/proto` and run `vue-tsc`. Coverage includes IPC contracts, preload, search and record workflows, all Pinia stores, DOCX generation, selected JavaScript modules and the Vue components listed in `tsconfig.json`. Vite builds the renderer and the Electron main process continues to load JavaScript.
+Use Node.js 24 for development and tests. Run `npm run typecheck` to regenerate protobuf declarations and the JSON schema dependency types under `.cache`. The strict Vue and TypeScript check includes the application, scripts, build configuration and every TypeScript file under `tests`, including test doubles and compile-time contracts. Node runs the test suite directly with type stripping. Use both checks in CI.
 
-`npm test` exercises the client using fake gRPC, Electron and storage APIs. `npm run test:ui` compiles and renders the extracted result components, including pagination, escaped values and errors. `npm run test:preload` builds the preload and checks its sandbox-compatible bundle and IPC payloads using a fake Electron module. `npm run build:client` builds renderer and preload without packaging or contacting the backend.
+`npm run build:main` emits the main process and shared modules under `build`, rewrites relative TypeScript imports and copies protobuf definitions, public assets and the portable installer helpers. Electron starts from `build/main/index.js`. Vite builds the renderer and the sandboxed preload. After changing main-process code, rebuild and restart Electron.
+
+`AppUpdateService` coordinates update checks, downloads and installation. `StagedRelease` keeps the downloaded path and verified release metadata together until the file is discarded. File staging and integrity checks live in `releaseFiles.ts` and `releaseDigest.ts`. `PortableInstaller` owns the idle, preparing and prepared states. `portableInstallPlan.ts` verifies the download and stages an exclusive copy beside the launcher. `portableHelper.ts` writes the launch files and waits for the helper token. A failed handoff removes only the candidate created by this attempt and allows a retry. The new process validates the startup configuration and confirms a successful launch in `portableAcknowledgement.ts`.
+
+`portablePaths.ts` defines the marker and backup locations. Legacy cleanup requires a completed run, matching paths and verified installed and backup hashes. Current-protocol runs are excluded.
+
+`useAppUpdates.ts` shares one subscription across mounted consumers. `updateSubscription.ts` discards stale initial reads. `updatePolicy.ts` defines action availability, status text and the manual fallback for a failed installation. A late action from a prior subscription cannot update the new session.
+
+`npm test` exercises the client using fake gRPC, Electron and storage APIs. `npm run test:ui` compiles and renders the extracted result components, including pagination, escaped values and errors. `npm run test:preload` builds the preload and checks its sandbox-compatible bundle and IPC payloads using a fake Electron module. `npm run build:client` builds the main process, renderer and preload without packaging or contacting the backend.
 
 `npm run dev` launches Vite and Electron with a watched preload build. `npm start` builds local assets and loads them directly. `npm run client:check` contacts the configured server and is a separate integration check.
 

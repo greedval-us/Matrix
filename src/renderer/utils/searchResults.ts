@@ -1,9 +1,14 @@
-import type { ParsedResult } from '../../shared/utils/ResultParser.js';
+import type { ParsedResult } from '../../shared/utils/ResultParser.ts';
 import type { SearchField } from '../../shared/ipc/search';
 
 type Metadata = Extract<ParsedResult, { type: 'object_data_base' }>;
-export type SearchSource = Pick<Metadata, 'source' | 'name'> & Partial<Metadata> & {
-  data: [string, string][][];
+export type GroupableResult<T> =
+  | Exclude<ParsedResult, { type: 'object_data' | 'object_data_base' }>
+  | (Pick<Metadata, 'type' | 'source' | 'name'> & Partial<Metadata>)
+  | { type: 'object_data'; source: string; fields: [string, T][] };
+
+export type SearchSource<T = string> = Pick<Metadata, 'source' | 'name'> & Partial<Metadata> & {
+  data: [string, T][][];
 };
 
 export type SearchPreload = Record<string, { key: SearchField; value: string }>;
@@ -13,8 +18,8 @@ export interface Suggestion {
   preload: SearchPreload;
 }
 
-export function groupSearchResults(results: ParsedResult[]) {
-  const sources = new Map<string, SearchSource>();
+export function groupSearchResults<T = string>(results: GroupableResult<T>[]) {
+  const sources = new Map<string, SearchSource<T>>();
   for (const item of results) {
     if (item.type !== 'object_data' && item.type !== 'object_data_base') continue;
     const source = String(item.source || 'unknown');

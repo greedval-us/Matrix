@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SidebarItem from '@/renderer/components/ui/SidebarItem.vue';
-import { sidebarItems } from '../../../shared/constants/sidebarItems.js';
+import { sidebarItems } from '../../../shared/constants/sidebarItems.ts';
 
 defineProps({ collapsed: Boolean });
 </script>

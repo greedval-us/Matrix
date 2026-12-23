@@ -23,7 +23,7 @@
 Для поиска нужен отдельно развёрнутый [сервер Matrix](https://github.com/greedval-us/matrix-server).
 Клиент работает без локальной копии базы и прямого подключения к MariaDB.
 
-Запустите клиент из корня проекта.
+Для разработки используйте Node.js 24. Запустите клиент из корня проекта.
 
 ```bash
 npm install
@@ -80,10 +80,15 @@ Portable-сборка для Windows сохраняется как `dist/portabl
 [правилах публикации](docs/publication.md).
 
 ```bash
+npm run typecheck
 npm test
+npm run test:ui
 npm run build:client
-node scripts/checkPublication.mjs
+npm run test:visual
+node scripts/checkPublication.mts
 ```
+
+В обоих режимах экспорта PDF шрифты Roboto загружаются локально. Подготовка шрифтов выполняется автоматически при установке, сборке и проверках.
 
 После сборки команда `npm run test:visual -- --memory` проверяет память в отдельном
 профиле Electron на тестовых данных. Замеры JS-кучи после сборки мусора, число DOM-узлов

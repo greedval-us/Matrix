@@ -1,5 +1,5 @@
 import type { RecordsState } from './recordsTypes';
-import { attachmentOperationKey } from '../../utils/records.js';
+import { attachmentOperationKey } from '../../utils/records.ts';
 
 export const recordsErrorMessage = (error: unknown) =>
   error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' && error.message

@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { createSearchState } from '../utils/searchState.js';
-import { createMonotonicIdGenerator } from '../utils/monotonicId.js';
-export { createSearchState } from '../utils/searchState.js';
+import { createSearchState } from '../utils/searchState.ts';
+import { createMonotonicIdGenerator } from '../utils/monotonicId.ts';
+export { createSearchState } from '../utils/searchState.ts';
 
 export interface Tab { id: number; title: string }
 interface TabState {

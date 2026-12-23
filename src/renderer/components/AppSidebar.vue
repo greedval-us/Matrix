@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, shallowRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-vue-next';
 import matrixLogo from '../../public/matrix.png';
-import { APP_DISPLAY_NAME } from '../../shared/constants/appDisplayName.js';
+import { APP_DISPLAY_NAME } from '../../shared/constants/appDisplayName.ts';
 import SidebarNav from './sidebar/SidebarNav.vue';
 import SidebarBot from './sidebar/SidebarBot.vue';
 import AppUpdateIndicator from './updates/AppUpdateIndicator.vue';

@@ -1,11 +1,28 @@
-import type { Attachment as WireAttachment, FileRef, Page, RecordRow, RowRef } from '../../shared/ipc/records';
-import type { RecordUpdate } from '../../shared/recordUpdate.js';
+import type { Attachment as WireAttachment, FileRef, RowRef } from '../../shared/ipc/records';
+import type { RecordUpdate } from '../../shared/recordUpdate.ts';
 import type { Attachment, Column, PageRequest, RecordsGateway, RecordsPage, Row } from './records/recordsTypes';
-import { getRecordsApi } from '../infrastructure/desktopApi.js';
-import { RECORDS_IDENTIFIER_MAX_LENGTH } from '../../shared/constants/records.js';
-import { normalizeControlValues } from '../../shared/constants/controlRecord.js';
-import { normalizeRecordsCapabilities } from '../../shared/recordsCapabilities.js';
-import { normalizeRecordUpdate } from '../../shared/recordUpdate.js';
+import { getRecordsApi } from '../infrastructure/desktopApi.ts';
+import { RECORDS_IDENTIFIER_MAX_LENGTH } from '../../shared/constants/records.ts';
+import { normalizeControlValues } from '../../shared/constants/controlRecord.ts';
+import { normalizeRecordsCapabilities } from '../../shared/recordsCapabilities.ts';
+import { normalizeRecordUpdate } from '../../shared/recordUpdate.ts';
+
+// Older bridges may omit fields or return numeric identifiers. Only normalized rows reach the UI.
+type AttachmentInput = WireAttachment | Attachment;
+type RowInput = { id?: unknown; values: Record<string, unknown>; files?: AttachmentInput[]; fileCount?: number };
+type PageInput = { total: number; rows: RowInput[]; columns?: Partial<Column>[] };
+type Api = ReturnType<typeof getRecordsApi>;
+type Response<K extends keyof Api, T> = (...args: Parameters<Api[K]>) => Promise<T>;
+export interface RecordsBridge extends Pick<Api, 'readPage' | 'listFiles'> {
+  getCapabilities(): Promise<unknown>;
+  list: Response<'list', PageInput>;
+  createRecord: Response<'createRecord', RowInput>;
+  updateRecord: Response<'updateRecord', RowInput>;
+  deleteRecord: Response<'deleteRecord', { deleted: boolean }>;
+  removeFile: Response<'removeFile', { removed: boolean }>;
+  downloadFile: Response<'downloadFile', { cancelled: boolean; saved?: boolean }>;
+  uploadFiles: Response<'uploadFiles', { cancelled: boolean; files?: AttachmentInput[] }>;
+}
 
 function identifier(value: unknown, label: string) {
   const id = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
@@ -20,7 +37,7 @@ function unique<T>(items: T[], key: keyof T, label: string) {
   return items;
 }
 
-export function normalizeAttachments(files: WireAttachment[]): Attachment[] {
+export function normalizeAttachments(files: AttachmentInput[] | undefined): Attachment[] {
   if (!Array.isArray(files)) throw new Error('Некорректный список файлов в ответе сервера.');
   return unique(files.map(file => {
     if (!file || typeof file.name !== 'string' || !file.name.trim()) throw new Error('В ответе сервера отсутствует имя файла.');
@@ -30,7 +47,7 @@ export function normalizeAttachments(files: WireAttachment[]): Attachment[] {
   }), 'id', 'идентификаторы файлов');
 }
 
-export function normalizeRecordsPage(result: Omit<Page, 'columns'> & { columns?: Partial<Column>[] } | null,
+export function normalizeRecordsPage(result: PageInput | null,
   { pageSize }: { pageSize: number }): RecordsPage {
   if (!result || !Array.isArray(result.rows) || !Number.isSafeInteger(result.total) || result.total < 0) {
     throw new Error('Сервер вернул некорректную страницу записей.');
@@ -53,7 +70,7 @@ export function normalizeRecordsPage(result: Omit<Page, 'columns'> & { columns?:
   return { rows, columns, total: result.total };
 }
 
-function normalizeMutationRow(row: RecordRow): Row {
+function normalizeMutationRow(row: RowInput): Row {
   const [saved] = normalizeRecordsPage({ rows: [row], total: 1 }, { pageSize: 1 }).rows;
   if (!saved) throw new Error('Сервер не вернул сохранённую запись.');
   return saved;
@@ -61,9 +78,9 @@ function normalizeMutationRow(row: RecordRow): Row {
 
 // The main-process repository maps these client DTOs to protobuf.
 export class RecordsService implements RecordsGateway {
-  private readonly getApi: typeof getRecordsApi;
+  private readonly getApi: () => RecordsBridge;
 
-  constructor({ getApi = getRecordsApi } = {}) { this.getApi = getApi; }
+  constructor({ getApi = getRecordsApi }: { getApi?: () => RecordsBridge } = {}) { this.getApi = getApi; }
 
   async getCapabilities() {
     return normalizeRecordsCapabilities(await this.getApi().getCapabilities());
@@ -92,10 +109,10 @@ export class RecordsService implements RecordsGateway {
     return normalizeMutationRow(await this.getApi().updateRecord(request));
   }
 
-  async deleteRecord({ rowId }: RowRef) {
+  async deleteRecord({ rowId }: RowRef): ReturnType<Api['deleteRecord']> {
     const result = await this.getApi().deleteRecord({ rowId: identifier(rowId, 'строки') });
     if (result?.deleted !== true) throw new Error('Сервер не подтвердил удаление записи.');
-    return { deleted: true } as const;
+    return { deleted: true };
   }
 
   async uploadFiles(request: RowRef) {
@@ -104,16 +121,16 @@ export class RecordsService implements RecordsGateway {
     return { cancelled: false, files: normalizeAttachments(result?.files) };
   }
 
-  async downloadFile(request: FileRef) {
+  async downloadFile(request: FileRef): ReturnType<Api['downloadFile']> {
     const result = await this.getApi().downloadFile(request);
-    if (result?.cancelled === true) return { cancelled: true, saved: false } as const;
+    if (result?.cancelled === true) return { cancelled: true, saved: false };
     if (result?.saved !== true) throw new Error('Не удалось сохранить файл.');
-    return { cancelled: false, saved: true } as const;
+    return { cancelled: false, saved: true };
   }
 
-  async removeFile(request: FileRef) {
+  async removeFile(request: FileRef): ReturnType<Api['removeFile']> {
     const result = await this.getApi().removeFile(request);
     if (result?.removed !== true) throw new Error('Сервер не подтвердил удаление файла.');
-    return result;
+    return { removed: result.removed };
   }
 }

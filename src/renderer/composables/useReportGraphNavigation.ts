@@ -1,3 +1,4 @@
+import type { Link } from '../utils/reportGraphGeometry.ts';
 import { computed, shallowRef } from 'vue';
 
 import type { ReportGraph } from '../services/report/reportTypes';
@@ -54,7 +55,7 @@ export function useReportGraphNavigation(
       if (list.length < EDGE_LIMIT) list.push(edge);
     }
     const edges = [...primaryEdges, ...otherEdges].slice(0, EDGE_LIMIT);
-    return { edges, links: edges.filter(({ from, to }) => from !== to).map(({ from, to }) => [from, to]).sort() };
+    return { edges, links: edges.filter(({ from, to }) => from !== to).map<Link>(({ from, to }) => [from, to]).sort() };
   });
   const relations = computed(() => {
     if (!selectedNode.value) return [];

@@ -4,7 +4,7 @@ import type { SearchMeta__Output } from '../../../.cache/proto/base_search/Searc
 import type { IndexStatusResponse__Output } from '../../../.cache/proto/base_search/IndexStatusResponse';
 import type { DataBaseDA__Output } from '../../../.cache/proto/database_all/DataBaseDA';
 import type { SearchRequestDA } from '../../../.cache/proto/database_all/SearchRequestDA';
-import type { IPC_CHANNELS as channels } from '../constants/ipcChannels.js';
+import type { IPC_CHANNELS as channels } from '../constants/ipcChannels.ts';
 import type { SaveResult } from './files';
 
 // Report and batch sessions use string IDs. Only numeric tabs own disk results.

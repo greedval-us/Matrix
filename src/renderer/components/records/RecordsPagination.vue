@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { controlValue } from '../../formEvents.ts';
 import { computed, useId } from 'vue';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-vue-next';
-import { RECORDS_PAGE_SIZES } from '../../../shared/constants/records.js';
+import { RECORDS_PAGE_SIZES } from '../../../shared/constants/records.ts';
 
 const props = defineProps<{ page: number; pageSize: number; total: number; loading?: boolean }>();
 const emit = defineEmits<{ page: [page: number]; pageSize: [size: number] }>();
@@ -24,7 +25,7 @@ const numberFormat = new Intl.NumberFormat('ru-RU');
         :value="pageSize"
         :disabled="loading"
         class="mx-input records-page-select"
-        @change="emit('pageSize', Number(($event.target as HTMLSelectElement).value))"
+        @change="emit('pageSize', Number(controlValue($event)))"
       >
         <option v-for="size in RECORDS_PAGE_SIZES" :key="size" :value="size">{{ size }}</option>
       </select>

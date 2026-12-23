@@ -1,10 +1,10 @@
-import { isDiskSearchQuery } from '../../../shared/constants/searchItems.js';
+import { errorMessage } from '../../utils/errorMessage.ts';
+import { isDiskSearchQuery } from '../../../shared/constants/searchItems.ts';
 import type { DiskSummary, SearchItem, SearchMeta, SearchQuery } from '../../../shared/ipc/search';
-import { getQueryTitle, hasSearchValues } from '../../utils/searchQuery.js';
-import type { SearchService } from '../SearchService.ts';
-import { withSearchClient } from './searchSession.js';
+import { getQueryTitle, hasSearchValues } from '../../utils/searchQuery.ts';
+import type { SearchClient } from '../SearchService.ts';
+import { withSearchClient } from './searchSession.ts';
 
-type SearchClient = Pick<SearchService, 'createClient' | 'destroyClient' | 'search' | 'cancelSearch'>;
 export interface SearchTab {
   loading: boolean;
   error: string;
@@ -89,7 +89,7 @@ export function createSearchTabWorkflow(deps: Dependencies) {
       });
     } catch (error) {
       if (operation.cancelled) tab.meta = { cancelled: true };
-      else tab.error = error instanceof Error ? error.message : String(error);
+      else tab.error = errorMessage(error);
     } finally {
       deps.releaseAccumulator(id);
       if (!current() && largeResults) await deps.clearDisk(id).catch(() => {});

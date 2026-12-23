@@ -1,4 +1,4 @@
-import { getReportSeedQuery } from '../../../shared/utils/reportIdentifiers.js';
+import { getReportSeedQuery } from '../../../shared/utils/reportIdentifiers.ts';
 
 import type { Report, ReportProgress, ReportSeed, ReportCollector } from './reportTypes';
 

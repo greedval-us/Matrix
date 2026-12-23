@@ -1,9 +1,9 @@
 import { computed } from 'vue';
-import { reportGraphEdgeShape } from '../utils/reportGraphLayout.js';
-import { reportGraphEdgeCaptions } from '../utils/reportGraphCaptions.js';
-import { routeReportGraphEdge } from '../utils/reportGraphLabels.js';
+import { reportGraphEdgeShape } from '../utils/reportGraphLayout.ts';
+import { reportGraphEdgeCaptions } from '../utils/reportGraphCaptions.ts';
+import { routeReportGraphEdge } from '../utils/reportGraphLabels.ts';
 import { placeGraphAnnotations } from '../utils/reportGraphAnnotations.ts';
-import { reportFieldLabel } from '../utils/reportLabels.ts';
+import { reportFieldLabel, reportSourceLabels } from '../utils/reportLabels.ts';
 import type { ReportGraph } from '../services/report/reportTypes';
 import type { useReportGraphNavigation } from './useReportGraphNavigation';
 import type { useReportGraphViewport } from './useReportGraphViewport';
@@ -25,15 +25,7 @@ export function useReportGraphCaptions(
   { camera, fittedScale, size, fontFamily, point, toScreen, screenPoints }: ReturnType<typeof useReportGraphViewport>,
 ) {
   const textContext = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
-  const sourceNames = computed(() => {
-    const totalsByName = new Map<string, number>();
-    for (const { id, name = id } of graph().sources) {
-      totalsByName.set(name, (totalsByName.get(name) || 0) + 1);
-    }
-    return new Map(graph().sources.map(({ id, name = id }) => [
-      id, (totalsByName.get(name) ?? 0) > 1 ? `${name} (${id})` : name,
-    ]));
-  });
+  const sourceNames = computed(() => reportSourceLabels(graph().sources));
   const sourceName = (id: string) => sourceNames.value.get(id) || id;
   const sourceNumbers = computed(() => new Map(graph().sources.map(({ id }, index) => [id, index + 1])));
 

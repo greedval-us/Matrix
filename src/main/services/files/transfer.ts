@@ -1,4 +1,4 @@
-import type { Dialog } from 'electron';
+import type { Writable } from 'node:stream';
 import type * as fs from 'node:fs/promises';
 
 export interface Download {
@@ -12,7 +12,11 @@ export interface Download {
 }
 
 export interface SaveOptions {
-  dialog: Pick<Dialog, 'showSaveDialog'>;
-  fileSystem: Pick<typeof fs, 'open' | 'rename' | 'unlink'>;
+  dialog: {
+    showSaveDialog(options: Electron.SaveDialogOptions): Promise<{ canceled: boolean; filePath?: string }>;
+  };
+  fileSystem: Pick<typeof fs, 'rename' | 'unlink'> & {
+    open(path: string, flags: 'wx'): Promise<{ createWriteStream(): Writable; close(): Promise<void> }>;
+  };
   createId(): string;
 }

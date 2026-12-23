@@ -1,6 +1,6 @@
 import type { Attachment as WireAttachment, Capabilities, ListQuery, Page, RecordRow, RowRef } from '../../../shared/ipc/records';
 import type { DesktopApi } from '../../../shared/ipc/desktop';
-import type { RecordUpdate } from '../../../shared/recordUpdate.js';
+import type { RecordUpdate } from '../../../shared/recordUpdate.ts';
 import type { Editor } from './recordEdit';
 
 // Legacy schemas may carry non-string cell values and omit attachment sizes.
