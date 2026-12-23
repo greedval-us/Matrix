@@ -2,7 +2,7 @@
 import type { Attachment, FileTarget, Row, RecordsState } from '../../services/records/recordsTypes';
 import { computed } from 'vue';
 import { Download, File, Loader2, Plus, Trash2 } from 'lucide-vue-next';
-import { attachmentOperationKey, formatAttachmentSize } from '../../utils/records.js';
+import { attachmentOperationKey, formatAttachmentSize } from '../../utils/records.ts';
 
 const props = withDefaults(defineProps<{
   row: Row;

@@ -1,16 +1,17 @@
+import { errorMessage } from '../../utils/errorMessage.ts';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { FileService } from '../../services/FileService.js';
+import { FileService } from '../../services/FileService.ts';
 import { SearchService } from '../../services/SearchService.ts';
-import { getFileApi, getFileDialogApi } from '../../infrastructure/desktopApi.js';
-import { DEFAULT_SEARCH_FIELD } from '../../../shared/constants/searchItems.js';
-import { EXPORT_FORMATS, exportSearchResults } from '../../services/export/exportFormats.js';
-import { parseBatchQueries } from '../../utils/searchQuery.js';
-import { createMonotonicIdGenerator } from '../../utils/monotonicId.js';
-import { runBatchSearch } from '../../services/search/batchSearchRunner.js';
-import { prepareBatchReportSeeds, runBatchReports } from '../../services/report/batchReportRunner.js';
-import { ReportService } from '../../services/report/ReportService.js';
-export { safeFileName } from '../../utils/searchQuery.js';
+import { getFileApi, getFileDialogApi } from '../../infrastructure/desktopApi.ts';
+import { DEFAULT_SEARCH_FIELD } from '../../../shared/constants/searchItems.ts';
+import { EXPORT_FORMATS, exportSearchResults } from '../../services/export/exportFormats.ts';
+import { parseBatchQueries } from '../../utils/searchQuery.ts';
+import { createMonotonicIdGenerator } from '../../utils/monotonicId.ts';
+import { runBatchSearch } from '../../services/search/batchSearchRunner.ts';
+import { prepareBatchReportSeeds, runBatchReports } from '../../services/report/batchReportRunner.ts';
+import { ReportService } from '../../services/report/ReportService.ts';
+export { safeFileName } from '../../utils/searchQuery.ts';
 
 import type { SearchField } from '../../../shared/ipc/search';
 import type { ReportCollector } from '../../services/report/reportTypes';
@@ -44,7 +45,7 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
         queryText.value = result.data;
         addLog('Файл загружен: ' + result.filePath);
       }
-    } catch (error) { addLog('Не удалось открыть файл: ' + (error instanceof Error ? error.message : String(error))); }
+    } catch (error) { addLog('Не удалось открыть файл: ' + errorMessage(error)); }
   }
   function cancelSearch() {
     cancelled = true;
@@ -82,7 +83,7 @@ export const usePackagesSearchStoreUI = defineStore('packagesSearchUI', () => {
         exportResults: exportSearchResults,
         isCancelled: () => cancelled, onLog: addLog,
       });
-    } catch (error) { addLog('Не удалось выполнить поиск: ' + (error instanceof Error ? error.message : String(error))); }
+    } catch (error) { addLog('Не удалось выполнить поиск: ' + errorMessage(error)); }
     finally { activeTabId = null; activeReport = null; isRunning.value = false; }
   }
   function resetState() {

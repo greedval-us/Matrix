@@ -4,7 +4,7 @@ The `/records` route displays dynamic columns and a fixed attachment column. Pro
 
 ## Responsibilities
 
-- Presentation components in `src/renderer/components/records/` receive props and emit user actions.
+- Presentation components in `src/renderer/components/records/` receive props and emit user actions. `RecordsTable` owns row expansion and column layout. `RecordsTableHeader` exposes sorting and `RecordDetailsRow` renders populated fields and attachment actions.
 - `useRecordsTable` owns route-scoped reactive state. `recordsWorkflow` handles debounced searches, paging, stale responses and confirmed file mutations.
 - The renderer `RecordsService` validates DTOs and calls the narrow `window.recordsAPI` bridge.
 - `RecordsHandler` checks the caller and dispatches IPC. The main `RecordsService` validates requests, opens native dialogs and streams downloads to disk.

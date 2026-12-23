@@ -1,6 +1,6 @@
-import { getSearchApi, getRecordsApi } from '../../src/renderer/infrastructure/desktopApi.js';
+import { getSearchApi, getRecordsApi } from '../../src/renderer/infrastructure/desktopApi.ts';
 import { useSearchStore } from '../../src/renderer/stores/searchStore.ts';
-import { createPreloadApis } from '../../src/shared/createPreloadApis.js';
+import { createPreloadApis } from '../../src/shared/createPreloadApis.ts';
 import type { IpcRenderer } from 'electron';
 
 declare const ipc: IpcRenderer;

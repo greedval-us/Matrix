@@ -1,17 +1,17 @@
 import { defineStore } from 'pinia';
 import { onScopeDispose, reactive, shallowReactive, shallowRef } from 'vue';
-import { defaultPatterns, defaultPlaceholders } from '../../../shared/constants/searchItems.js';
-import { iconsSerchs } from '../../constants/searchFields.js';
-import { buildSearchQuery, createSearchField } from '../../utils/searchQuery.js';
-import { createSearchResultState, type createSearchState } from '../../utils/searchState.js';
-import { createResultAccumulator } from '../../services/search/resultAccumulator.js';
+import { defaultPatterns, defaultPlaceholders } from '../../../shared/constants/searchItems.ts';
+import { iconsSerchs } from '../../constants/searchFields.ts';
+import { buildSearchQuery, createSearchField } from '../../utils/searchQuery.ts';
+import { createSearchResultState, type createSearchState } from '../../utils/searchState.ts';
+import { createResultAccumulator } from '../../services/search/resultAccumulator.ts';
 import { createSearchTabWorkflow } from '../../services/search/searchTabWorkflow.ts';
-import { key as translateKey } from '../../../shared/constants/translateKey.js';
-import { help } from '../../../shared/constants/help.js';
+import { key as translateKey } from '../../../shared/constants/translateKey.ts';
+import { help } from '../../../shared/constants/help.ts';
 import { useSearchStore } from '../searchStore.ts';
 import { useTabStore } from '../tabStore.ts';
 import { useHistoryStore } from '../historyStore.ts';
-import { ReportService, saveReport } from '../../services/report/ReportService.js';
+import { ReportService, saveReport } from '../../services/report/ReportService.ts';
 import { createReportTabState, createReportTabWorkflow } from '../../services/report/reportTabWorkflow.ts';
 
 import type { SearchField, SearchItem, SearchMeta } from '../../../shared/ipc/search';

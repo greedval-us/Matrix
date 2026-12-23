@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { checkboxValue } from '../../formEvents.ts';
 import type { SearchField } from '../../../shared/ipc/search';
 import { computed, watch } from 'vue';
 import { FileUp, Search, Square, FileText } from 'lucide-vue-next';
-import { DEFAULT_SEARCH_FIELD, SEARCH_FIELDS } from '../../../shared/constants/searchItems.js';
-import { REPORT_IDENTIFIER_FIELD_IDS } from '../../../shared/constants/reportPolicy.js';
-import { getExportFormat } from '../../services/export/exportFormats.js';
-import { parseBatchQueries } from '../../utils/searchQuery.js';
+import { DEFAULT_SEARCH_FIELD, SEARCH_FIELDS } from '../../../shared/constants/searchItems.ts';
+import { REPORT_IDENTIFIER_FIELD_IDS } from '../../../shared/constants/reportPolicy.ts';
+import { getExportFormat } from '../../services/export/exportFormats.ts';
+import { parseBatchQueries } from '../../utils/searchQuery.ts';
 defineProps<{ isRunning?: boolean }>();
 const queryText = defineModel<string>('queryText', { required: true });
 const searchField = defineModel<SearchField>('searchField', { required: true });
@@ -77,7 +78,7 @@ watch(mode, () => {
       <legend class="mb-2 text-sm font-medium text-matrix-secondary">Форматы сохранения</legend>
       <div class="flex flex-wrap gap-2">
         <label v-for="(selected, format) in formats" :key="format" class="mx-button !py-2 text-sm"
-          ><input :checked="selected" @change="formats = { ...formats, [format]: ($event.target as HTMLInputElement).checked }" type="checkbox" class="accent-matrix-accent" />{{
+          ><input :checked="selected" @change="formats = { ...formats, [format]: checkboxValue($event) }" type="checkbox" class="accent-matrix-accent" />{{
             getExportFormat(format).label
           }}</label
         >

@@ -1,12 +1,24 @@
 {
   "compilerOptions": {
     "target": "ES2024",
+    "lib": ["ES2024", "ESNext.Array", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "allowJs": true,
-    "paths": { "@/*": ["./src/*"] },
+    "paths": {
+      "json-schema-typed": [
+        "./.cache/schema/draft-2020-12.d.ts"
+      ],
+      "@/*": [
+        "./src/*"
+      ]
+    },
     "allowImportingTsExtensions": true,
     "strict": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "erasableSyntaxOnly": true,
@@ -15,13 +27,12 @@
     "skipLibCheck": true
   },
   "include": [
-    "src/**/*.ts", "tests/types/**/*.ts",
-    "src/renderer/utils/searchCoverage.js", "src/renderer/utils/records.js",
-    "src/shared/constants/controlRecord.js", "src/shared/recordsCapabilities.js", "src/shared/recordUpdate.js",
-    "src/main/preload.js", "src/main/services/search/*.js", "src/main/ipc/*Handler.js",
-    "src/main/services/RecordsService.js", "src/main/services/files/*.js",
-    "src/main/services/records/recordsProtocol.js",
-    "src/main/services/records/recordsPayload.js", "src/main/services/records/recordsLocalFiles.js",
-    "src/renderer/**/*.vue"
+    "src/**/*.ts",
+    "src/renderer/**/*.vue",
+    "scripts/**/*.mts",
+    "*.ts",
+    "*.mts",
+    "tests/**/*.ts",
+    "tests/**/*.mts"
   ]
 }

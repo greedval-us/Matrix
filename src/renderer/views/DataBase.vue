@@ -2,7 +2,7 @@
 import { watch } from 'vue';
 import { RefreshCw } from 'lucide-vue-next';
 import { useDatabaseStore } from '../stores/uistore/databaseStoreUI';
-import { ALL_SOURCE_TYPES } from '../utils/catalog.js';
+import { ALL_SOURCE_TYPES } from '../utils/catalog.ts';
 import PageHeading from '../components/ui/PageHeading.vue';
 import CatalogFilters from '../components/catalog/CatalogFilters.vue';
 import CatalogTable from '../components/catalog/CatalogTable.vue';

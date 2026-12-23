@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { Search, Square, Download, LoaderCircle, FileText } from 'lucide-vue-next';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI';
-import { exportSearchResults, type EXPORT_FORMATS } from '../../services/export/exportFormats.js';
+import { exportSearchResults, type EXPORT_FORMATS } from '../../services/export/exportFormats.ts';
 const props = defineProps<{ tabId: number }>();
 const searchUI = useSearchUIStore();
 const exporting = ref(false);

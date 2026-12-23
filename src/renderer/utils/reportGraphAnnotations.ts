@@ -1,16 +1,15 @@
-import { edgeCaptionOffsets, placeReportGraphLabels } from './reportGraphLabels.js';
+import type { Point, Size, Offset } from './reportGraphGeometry.ts';
+import type { Caption } from './reportGraphLabels.ts';
+import { edgeCaptionOffsets, placeReportGraphLabels } from './reportGraphLabels.ts';
 
 export const BADGE_HEIGHT = 23;
 
-type Point = { x: number; y: number };
-type Size = { width: number; height: number };
-type Caption = { text: string; width: number };
 type Label = Point & Size & { id: number; priority: number };
 type Edge = Point & {
   id: string; from: number; to: number; start: Point; end: Point; length: number;
   captions: Caption[]; sourceCount: number; sourceGroup: string; active: boolean;
 };
-type Badge = Point & Size & { id: string; group: string | null; caption: Caption; offsets: number[][] };
+type Badge = Point & Size & { id: string; group: string | null; caption: Caption; offsets: Offset[] };
 
 function labelDirections(nodes: Label[], edges: Edge[]) {
   const inward = new Map(nodes.map(({ id }) => [id, { x: 0, y: 0 }]));
@@ -35,8 +34,8 @@ function labelDirections(nodes: Label[], edges: Edge[]) {
 function nodeOffsets({ width, height }: Size, direction: Point) {
   const dx = width / 2 + 18;
   const dy = height / 2 + 18;
-  const offsets: [number, number][] = [[0, dy], [0, -dy], [dx, 0], [-dx, 0]];
-  const towardEdges = ([x, y]: [number, number]) => (x * direction.x + y * direction.y) / Math.hypot(x, y);
+  const offsets: Offset[] = [[0, dy], [0, -dy], [dx, 0], [-dx, 0]];
+  const towardEdges = ([x, y]: Offset) => (x * direction.x + y * direction.y) / Math.hypot(x, y);
   offsets.sort((left, right) => towardEdges(left) - towardEdges(right));
   offsets.push([dx, dy / 2], [-dx, dy / 2], [dx, -dy / 2], [-dx, -dy / 2]);
   return offsets;
@@ -51,7 +50,7 @@ function badgeOptions(edge: Edge, dense: boolean, overview: boolean) {
     for (const caption of edge.captions) {
       // A loop near either side can meet the badge away from its center.
       const side = caption.width / 2 - 6;
-      const anchors = edge.start === edge.end ? [[0, 0], [side, 0], [-side, 0]] : offsets;
+      const anchors: Offset[] = edge.start === edge.end ? [[0, 0], [side, 0], [-side, 0]] : offsets;
       options.push({ x: edge.x, y: edge.y, id: edge.id, group, caption, offsets: anchors, width: caption.width, height: BADGE_HEIGHT });
     }
   }

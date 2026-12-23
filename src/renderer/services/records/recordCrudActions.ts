@@ -1,10 +1,10 @@
-import { CONTROL_RECORD_FIELDS, DEFAULT_CONTROL_LOCATION } from '../../../shared/constants/controlRecord.js';
+import { CONTROL_RECORD_FIELDS, DEFAULT_CONTROL_LOCATION } from '../../../shared/constants/controlRecord.ts';
 import { getLastRecordsPage } from './recordsListWorkflow.ts';
 import { recordsErrorMessage } from './recordsOperationContext.ts';
 import { prepareSave, startEdit, type Values } from './recordEdit.ts';
 import type { RecordsGateway, RecordsState, Row } from './recordsTypes';
 import type { RecordsOperations } from './recordsOperationContext';
-import { attachmentCount } from '../../utils/records.js';
+import { attachmentCount } from '../../utils/records.ts';
 
 const ATTACHED_RECORD_DELETE_MESSAGE = 'Сначала удалите прикреплённые файлы, затем удалите запись.';
 

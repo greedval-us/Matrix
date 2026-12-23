@@ -1,8 +1,9 @@
+import { resultFieldLabel } from '../../shared/utils/resultFields.ts';
 import { type MaybeRefOrGetter, computed, readonly, ref, shallowRef, toValue, watch } from 'vue';
 import { useTabStore } from '../stores/tabStore.ts';
 import { useSearchUIStore } from '../stores/uistore/serchStoreUI.ts';
 import { useNotesStore } from '../stores/notesStore.ts';
-import { SEARCH_FIELD_IDS } from '../../shared/constants/searchItems.js';
+import { SEARCH_FIELD_IDS } from '../../shared/constants/searchItems.ts';
 import { groupSearchResults, getSearchSuggestions, buildResultNote, type SearchPreload, type SearchSource } from '../utils/searchResults.ts';
 
 interface Dependencies {
@@ -52,7 +53,7 @@ export function useSearchResults({ tabId, searchUI = useSearchUIStore(),
   function fieldLabel(key: string) {
     const labels = fieldLabels.value;
     if (!labels) return searchUI.getFieldLabel(key);
-    return Object.hasOwn(labels, key) ? labels[key] || key : key;
+    return resultFieldLabel(key, labels);
   }
 
   function searchRelated(preload: SearchPreload) {

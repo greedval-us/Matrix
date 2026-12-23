@@ -1,4 +1,4 @@
-import { extractReportIdentifiers, reportIdentifierKey } from '../../../shared/utils/reportIdentifiers.js';
+import { extractReportIdentifiers, reportIdentifierKey } from '../../../shared/utils/reportIdentifiers.ts';
 import type { Report, ReportSeed } from './reportTypes';
 
 type Identifier = Report['identifiers'][number];

@@ -1,5 +1,6 @@
+import { errorMessage } from '../utils/errorMessage.ts';
 import { computed, readonly, shallowRef } from 'vue';
-import { getSearchApi } from '../infrastructure/desktopApi.js';
+import { getSearchApi } from '../infrastructure/desktopApi.ts';
 import type { IndexStatus, PublicConfig } from '../../shared/ipc/search';
 import type { DesktopApi } from '../../shared/ipc/desktop';
 
@@ -20,17 +21,25 @@ export function formatIndexStatus(status: string) {
   return indexStatusLabels.get(status) || status || 'Нет данных';
 }
 
+type IntervalHandle = number | ReturnType<typeof setInterval>;
+
 interface Dependencies {
   searchAPI?: Pick<DesktopApi['searchAPI'], 'getConfig' | 'getIndexStatus'>;
-  scheduler?: Pick<typeof globalThis, 'setInterval' | 'clearInterval'>;
+  scheduler?: {
+    setInterval(callback: () => void, delay: number): IntervalHandle;
+    clearInterval(handle: IntervalHandle): void;
+  };
 }
 
-export function useIndexStatus({ searchAPI = getSearchApi(), scheduler = globalThis }: Dependencies = {}) {
+export function useIndexStatus({
+  searchAPI = getSearchApi(),
+  scheduler = globalThis,
+}: Dependencies = {}) {
   const status = shallowRef<IndexStatus | null>(null);
   const config = shallowRef<PublicConfig | null>(null);
   const loading = shallowRef(false);
   const error = shallowRef('');
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let timer: IntervalHandle | undefined;
   let active = true;
   let generation = 0;
   const progress = computed(() => {
@@ -53,7 +62,7 @@ export function useIndexStatus({ searchAPI = getSearchApi(), scheduler = globalT
     } catch (reason) {
       if (isCurrent()) {
         status.value = null;
-        error.value = reason instanceof Error ? reason.message : String(reason);
+        error.value = errorMessage(reason);
       }
     } finally {
       if (isCurrent()) loading.value = false;
@@ -75,6 +84,14 @@ export function useIndexStatus({ searchAPI = getSearchApi(), scheduler = globalT
     loading.value = false;
   }
 
-  return { status: readonly(status), config: readonly(config), loading: readonly(loading),
-    error: readonly(error), progress, refresh, start, stop };
+  return {
+    status: readonly(status),
+    config: readonly(config),
+    loading: readonly(loading),
+    error: readonly(error),
+    progress,
+    refresh,
+    start,
+    stop,
+  };
 }

@@ -5,7 +5,7 @@ import PageHeading from '../components/ui/PageHeading.vue';
 import AppUpdateSettings from '../components/updates/AppUpdateSettings.vue';
 import { useConnectionSettings } from '../composables/useConnectionSettings.ts';
 import { formatIndexStatus } from '../composables/useIndexStatus.ts';
-import { DEFAULT_SERVER_CONFIG } from '../../shared/constants/serverConfig.js';
+import { DEFAULT_SERVER_CONFIG } from '../../shared/constants/serverConfig.ts';
 
 const { config, indexStatus, loading, saving, testing, message, error, busy,
   certificateLabel, loadConfig, saveConfig, testConnection } = useConnectionSettings();

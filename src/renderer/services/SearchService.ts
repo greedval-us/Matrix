@@ -1,5 +1,5 @@
 import { withCleanup } from './search/withCleanup.ts';
-import { getSearchApi } from '../infrastructure/desktopApi.js';
+import { getSearchApi } from '../infrastructure/desktopApi.ts';
 import type { DesktopApi } from '../../shared/ipc/desktop';
 import type { ConnectionDraft, IndexStatus, SearchItem, SearchProgress, SearchQuery, TabId } from '../../shared/ipc/search';
 
@@ -10,10 +10,12 @@ export interface SearchOptions {
   onChunk?(items: SearchItem[], received: number): void;
 }
 
+export type SearchClient = Pick<SearchService, 'createClient' | 'destroyClient' | 'search' | 'cancelSearch'>;
+
 export class SearchService {
   readonly searchAPI: SearchApi;
-  readonly clients: Partial<Record<TabId, { isConnected: true; status: IndexStatus }>> = {};
-  readonly isSearching: Partial<Record<TabId, boolean>> = {};
+  readonly clients = new Map<TabId, { isConnected: true; status: IndexStatus }>();
+  readonly isSearching = new Set<TabId>();
 
   constructor(searchAPI: SearchApi = getSearchApi()) {
     this.searchAPI = searchAPI;
@@ -21,21 +23,23 @@ export class SearchService {
 
   async createClient(tabId: TabId) {
     const status = await this.searchAPI.createClient(tabId);
-    this.clients[tabId] = { isConnected: true, status };
+    this.clients.set(tabId, { isConnected: true, status });
+    this.isSearching.delete(tabId);
     return status;
   }
 
   async destroyClient(tabId: TabId) {
-    delete this.clients[tabId];
-    delete this.isSearching[tabId];
+    this.clients.delete(tabId);
+    this.isSearching.delete(tabId);
     await this.searchAPI.destroyClient(tabId);
   }
 
   async search(tabId: TabId, payload: SearchQuery, options: SearchOptions = {}) {
-    const client = this.clients[tabId];
+    const client = this.clients.get(tabId);
     if (!client) throw new Error(`Client not found for tab ${tabId}`);
-    if (this.isSearching[tabId]) throw new Error('Поиск в этой вкладке уже выполняется');
-    this.isSearching[tabId] = true;
+    if (this.isSearching.has(tabId)) throw new Error('Поиск в этой вкладке уже выполняется');
+    const isCurrent = () => this.clients.get(tabId) === client;
+    this.isSearching.add(tabId);
 
     let removeProgressListener: (() => void) | undefined;
     return withCleanup(async () => {
@@ -43,6 +47,7 @@ export class SearchService {
       removeProgressListener = this.searchAPI.onProgress((eventPayload) => {
         if (!eventPayload || eventPayload.tabId !== tabId) return;
         if (eventPayload.type === 'completed' || eventPayload.type === 'cancelled') finishProgress();
+        if (!isCurrent()) return;
         options.onProgress?.(eventPayload);
         if (eventPayload.type === 'chunk' && Array.isArray(eventPayload.items)) {
           options.onChunk?.(eventPayload.items, eventPayload.received);
@@ -51,6 +56,7 @@ export class SearchService {
       const response = options.largeResults
         ? await this.searchAPI.run(tabId, payload, true)
         : await this.searchAPI.run(tabId, payload);
+      if (!isCurrent()) return { meta: { cancelled: true } };
       if (response?.streamed !== true) return { meta: response };
       // The invoke reply can arrive before the final progress events.
       await progressFinished;
@@ -58,13 +64,13 @@ export class SearchService {
     }, () => {
       try { removeProgressListener?.(); }
       finally {
-        if (this.clients[tabId] === client) this.isSearching[tabId] = false;
+        if (isCurrent()) this.isSearching.delete(tabId);
       }
     });
   }
 
   cancelSearch(tabId: TabId) {
-    if (this.isSearching[tabId]) {
+    if (this.isSearching.has(tabId)) {
       this.searchAPI.cancel(tabId);
     }
   }

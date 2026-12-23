@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Database, Bookmark, Check, Copy } from 'lucide-vue-next';
-import { SOURCE_AVAILABLE_TRUST, formatResultCount } from '../../constants/resultPresentation.js';
-import { nonEmptyResultFields } from '../../../shared/utils/resultFields.js';
+import { SOURCE_AVAILABLE_TRUST, formatResultCount } from '../../constants/resultPresentation.ts';
+import { nonEmptyResultFields } from '../../../shared/utils/resultFields.ts';
 
 import type { SearchSource } from '../../utils/searchResults';
 

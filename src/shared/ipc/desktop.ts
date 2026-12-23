@@ -1,4 +1,4 @@
-import type { IPC_CHANNELS as channels } from '../constants/ipcChannels.js';
+import type { IPC_CHANNELS as channels } from '../constants/ipcChannels.ts';
 import type { RecordRequests } from './records';
 import type { SearchProgress, SearchRequests, TabId } from './search';
 import type { Filters, FileData } from './files';

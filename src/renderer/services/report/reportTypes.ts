@@ -1,7 +1,13 @@
-import type { SearchMeta, SearchQuery } from '../../../shared/ipc/search';
+import type { SearchItem, SearchMeta, SearchQuery } from '../../../shared/ipc/search';
 
 export type ReportSeed = Omit<SearchQuery, 'limit'>;
 export type FieldPair = [key: string, value: unknown];
+
+// Source details can arrive incrementally, after the rows they describe.
+type SourceDetails = NonNullable<SearchItem['object_data_base']>;
+export type ReportSearchItem = Omit<SearchItem, 'object_data_base'> & {
+  object_data_base?: (Pick<SourceDetails, 'name_table'> & Partial<SourceDetails>) | null;
+};
 
 export interface ReportGraph {
   nodes: { id: number; field: string; value: string; seed: boolean }[];

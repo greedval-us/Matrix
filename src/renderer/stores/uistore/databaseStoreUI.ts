@@ -1,10 +1,11 @@
+import { errorMessage } from '../../utils/errorMessage.ts';
 import { defineStore } from 'pinia';
 import { reactive, computed, watch } from 'vue';
 import { useSearchStore } from '../searchStore.ts';
-import { ALL_SOURCE_TYPES, SORT_ASCENDING, SORT_DESCENDING, CATALOG_PAGE_SIZE, getCatalogTypes, selectCatalogRows, sumCatalogCounts } from '../../utils/catalog.js';
+import { ALL_SOURCE_TYPES, SORT_ASCENDING, SORT_DESCENDING, CATALOG_PAGE_SIZE, getCatalogTypes, selectCatalogRows, sumCatalogCounts } from '../../utils/catalog.ts';
 
 import type { CatalogRow } from '../../../shared/ipc/search';
-import type { CATALOG_COLUMNS } from '../../utils/catalog.js';
+import type { CATALOG_COLUMNS } from '../../utils/catalog.ts';
 
 type SortKey = typeof CATALOG_COLUMNS[number]['key'];
 interface CatalogState {
@@ -45,7 +46,7 @@ export const useDatabaseStore = defineStore('database', () => {
       state.rows = rows;
       setPage(state.page);
     } catch (error) {
-      if (version === requestVersion) state.error = error instanceof Error ? error.message : String(error);
+      if (version === requestVersion) state.error = errorMessage(error);
     } finally {
       if (version === requestVersion) state.loading = false;
     }

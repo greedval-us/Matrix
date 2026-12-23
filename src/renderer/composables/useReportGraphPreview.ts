@@ -4,7 +4,7 @@ import type { useReportGraphNavigation } from './useReportGraphNavigation';
 import type { useReportGraphViewport } from './useReportGraphViewport';
 import type { useReportGraphCaptions, fieldName } from './useReportGraphCaptions';
 
-type Point = { x: number; y: number };
+import type { Point } from '../utils/reportGraphGeometry.ts';
 type Target = { kind: 'node'; id: number } | { kind: 'edge'; id: string };
 type Preview = Target & { anchor?: Point };
 type Dependencies = Pick<ReturnType<typeof useReportGraphNavigation>, 'visibleIds' | 'nodesById'>

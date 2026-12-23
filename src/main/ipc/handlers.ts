@@ -1,7 +1,7 @@
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import type { DesktopApi, Requests } from '../../shared/ipc/desktop';
 import type { TabId } from '../../shared/ipc/search';
-import type { IPC_CHANNELS } from '../../shared/constants/ipcChannels.js';
+import type { IPC_CHANNELS } from '../../shared/constants/ipcChannels.ts';
 
 type Reply<K extends keyof Requests> = ReturnType<Requests[K]>;
 type Group = 'store' | 'notes' | 'tasks' | 'history' | 'dialog' | 'file' | 'records' | 'update' | 'search';

@@ -1,6 +1,6 @@
 import type { RecordsGateway, RecordsState } from './recordsTypes';
 import type { ListTimers } from './recordsListWorkflow';
-import { DEFAULT_RECORDS_PAGE_SIZE, UNAVAILABLE_RECORDS_CAPABILITIES } from '../../../shared/constants/records.js';
+import { DEFAULT_RECORDS_PAGE_SIZE, UNAVAILABLE_RECORDS_CAPABILITIES } from '../../../shared/constants/records.ts';
 import { createRecordsOperationContext } from './recordsOperationContext.ts';
 import { createRecordsListWorkflow } from './recordsListWorkflow.ts';
 import { createRecordAttachmentActions } from './recordAttachmentActions.ts';

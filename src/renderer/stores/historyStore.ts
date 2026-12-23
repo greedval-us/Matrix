@@ -1,6 +1,6 @@
 import type { HistoryItem } from '../../shared/ipc/desktop';
 import { defineStore } from 'pinia';
-import { HistoryService } from '../services/HistoryService.js';
+import { HistoryService } from '../services/HistoryService.ts';
 import { usePendingOperations } from './usePendingOperations.ts';
 
 export const useHistoryStore = defineStore('history', () => {

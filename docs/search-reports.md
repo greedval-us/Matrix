@@ -30,18 +30,18 @@ The existing `StreamSearch` RPC determines which indexes are searched on the ser
 
 ## Responsibilities and extension points
 
-- `src/shared/constants/reportPolicy.js` owns excluded fields, supported identifier aliases and named collection limits.
-- `src/shared/utils/reportIdentifiers.js` normalizes and validates exact identifiers using shared search descriptors.
+- `src/shared/constants/reportPolicy.ts` owns excluded fields, supported identifier aliases and named collection limits.
+- `src/shared/utils/reportIdentifiers.ts` normalizes and validates exact identifiers using shared search descriptors.
 - `src/renderer/services/report/collectReport.ts` orchestrates injected search, cancellation, limits and completeness checks. Only the running query accepts chunks. Late callbacks cannot extend the queue or change a finished report.
 - `ReportIdentifiers` in `reportIdentifiers.ts` queues each normalized identifier once and retains its sources. `reportAccumulator.ts` merges records and aggregates, tracks provenance and updates `reportGraph.ts`. These modules have no desktop or UI dependencies.
-- `ReportService.js` owns an isolated transport session and its cleanup. It requests the supported result limit and provides native DOCX saving through the existing file bridge.
-- `batchReportRunner.js` owns sequencing and per-seed output; stores own reactive state, tab lifetime and user feedback.
-- `reportExport.js` builds a self-contained Word package from the report DTO. It has no dialogs, transport or filesystem access. It uses the existing ZIP implementation shipped with `xlsx`.
-- `src/renderer/utils/reportRecordGroups.js` groups exact nonempty record bundles for presentation without modifying the DTO or inferring identity.
-- `src/renderer/utils/reportSearchSummary.js` groups found search values by canonical field for presentation without changing collection or database associations.
+- `ReportService.ts` owns an isolated transport session and its cleanup. It requests the supported result limit and provides native DOCX saving through the existing file bridge.
+- `batchReportRunner.ts` owns sequencing and per-seed output; stores own reactive state, tab lifetime and user feedback.
+- `reportExport.ts` builds a self-contained Word package from the report DTO. It has no dialogs, transport or filesystem access. It uses the existing ZIP implementation shipped with `xlsx`.
+- `src/renderer/utils/reportRecordGroups.ts` groups exact nonempty record bundles for presentation without modifying the DTO or inferring identity.
+- `src/renderer/utils/reportSearchSummary.ts` groups found search values by canonical field for presentation without changing collection or database associations.
 - `ReportPanel.vue` and `ReportSummary.vue` present progress and a bounded preview. DOCX contains a typed value summary and database-associated bundles; the full collected DTO remains available internally rather than rendering an unbounded result tree.
 
-To support another returned identifier key, add its alias in `reportPolicy.js` and verify normalization against the corresponding shared search descriptor. Supporting a new query field also requires a coordinated protobuf/server contract change. Future pagination or explicit index selection belongs in the transport adapter; the collection workflow should continue to receive query chunks and confirmed completion metadata.
+To support another returned identifier key, add its alias in `reportPolicy.ts` and verify normalization against the corresponding shared search descriptor. Supporting a new query field also requires a coordinated protobuf/server contract change. Future pagination or explicit index selection belongs in the transport adapter; the collection workflow should continue to receive query chunks and confirmed completion metadata.
 
 ## Offline verification
 

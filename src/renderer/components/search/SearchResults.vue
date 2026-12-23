@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { type ComponentPublicInstance, computed, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual';
+import { computed, useTemplateRef } from 'vue';
+import { useVirtualSearchResults } from '../../composables/useVirtualSearchResults.ts';
 import { Search } from 'lucide-vue-next';
 import SearchResultsStatus from './SearchResultsStatus.vue';
 import SearchSuggestions from './SearchSuggestions.vue';
@@ -10,10 +10,6 @@ import LargeSearchResults from './LargeSearchResults.vue';
 import { useSearchUIStore } from '../../stores/uistore/serchStoreUI.ts';
 
 import type { SearchResultsState } from '../../composables/useSearchResults';
-import type { SearchSource } from '../../utils/searchResults';
-
-interface Block { key: string; base: SearchSource; start: number; end: number }
-const RECORDS_PER_BLOCK = 6;
 const props = defineProps<{
   tabId: number;
   state: SearchResultsState;
@@ -22,115 +18,23 @@ const props = defineProps<{
 }>();
 const searchUI = useSearchUIStore();
 const reportState = computed(() => searchUI.getReportState(props.tabId));
-const { results, largeResults, loading, error, meta, received, hasSearched, activeBase, groups, bases, recordCount,
+const { largeResults, loading, error, meta, received, hasSearched, activeBase, bases, recordCount,
   suggestions, notice, copied, savedSources, savingSources, fieldLabel,
   searchRelated, copyValue, saveNote, retry } = props.state;
 const intro = useTemplateRef('intro');
 const list = useTemplateRef('list');
 const largeList = useTemplateRef('largeList');
-const scrollMargin = shallowRef(0);
-const expandedSources = shallowReactive(new Set<string>());
-const focusedKey = shallowRef<string | null>(null);
-
-const layout = computed(() => {
-  const blocks: Block[] = [];
-  const sourcePositions = new Map<string, number>();
-  for (const base of groups.value) {
-    sourcePositions.set(base.source, blocks.length);
-    const blockCount = Math.max(1, Math.ceil(base.data.length / RECORDS_PER_BLOCK));
-    for (let index = 0; index < blockCount; index++) {
-      const start = index * RECORDS_PER_BLOCK;
-      const end = Math.min(start + RECORDS_PER_BLOCK, base.data.length);
-      blocks.push({ key: `${base.source}:${start}`, base, start, end });
-    }
-  }
-  return { blocks, sourcePositions };
-});
-
-function estimateBlockSize({ base, start, end }: Block) {
-  let height = start === 0 ? (base.info || base.count || base.trust ? 150 : 100) : 0;
-  for (let index = start; index < end; index++) height += 82 + (base.data[index]?.length ?? 0) * 42;
-  return height;
-}
-
-const virtualizer = useVirtualizer(computed(() => {
-  const { blocks } = layout.value;
-  const focusedIndex = focusedKey.value === null ? -1 : blocks.findIndex(block => block.key === focusedKey.value);
-  return {
-    count: blocks.length,
-    getScrollElement: () => props.viewport ?? null,
-    getItemKey: (index: number) => blocks[index]?.key ?? index,
-    estimateSize: (index: number) => blocks[index] ? estimateBlockSize(blocks[index]) : 0,
-    scrollMargin: scrollMargin.value,
-    scrollPaddingStart: 16,
-    useAnimationFrameWithResizeObserver: true,
-    overscan: 2,
-    // A streamed chunk can insert blocks above the current source.
-    anchorTo: 'end' as const,
-    rangeExtractor(range: Parameters<typeof defaultRangeExtractor>[0]) {
-      const indexes = defaultRangeExtractor(range);
-      // Keep keyboard focus even when scrolling the focused control out of view.
-      if (focusedIndex >= 0 && !indexes.includes(focusedIndex)) {
-        indexes.push(focusedIndex);
-        indexes.sort((a, b) => a - b);
-      }
-      return indexes;
-    },
-  };
-}));
-const visibleBlocks = computed(() => virtualizer.value.getVirtualItems().flatMap(item => {
-  const block = layout.value.blocks[item.index];
-  return block ? [{ item, block }] : [];
-}));
-
-watch([() => props.viewport, () => props.scrollLead, intro, list], ([viewport, lead, header, element], _, cleanup) => {
-  if (!viewport || !element) return;
-  const updateMargin = () => {
-    scrollMargin.value = element.getBoundingClientRect().top - viewport.getBoundingClientRect().top
-      - viewport.clientTop + viewport.scrollTop;
-  };
-  updateMargin();
-  let frame = 0;
-  const observer = new ResizeObserver(() => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(updateMargin);
-  });
-  for (const target of [viewport, lead, header]) if (target) observer.observe(target);
-  cleanup(() => {
-    observer.disconnect();
-    cancelAnimationFrame(frame);
-  });
-}, { flush: 'post' });
-
-watch(results, () => {
-  expandedSources.clear();
-  focusedKey.value = null;
-  virtualizer.value.measure();
-});
-
-function setDetailsExpanded(source: string, expanded: boolean) {
-  if (expanded) expandedSources.add(source);
-  else expandedSources.delete(source);
-}
-
-function onFocusOut(event: FocusEvent) {
-  if (event.currentTarget instanceof Element && event.relatedTarget instanceof Node &&
-    event.currentTarget.contains(event.relatedTarget)) return;
-  focusedKey.value = null;
-}
-
-function measureBlock(element: Element | ComponentPublicInstance | null) {
-  if (element !== null && !(element instanceof Element)) return;
-  virtualizer.value.measureElement(element);
-}
+const {
+  virtualizer, visibleBlocks, scrollMargin, focusedKey, expandedSources,
+  setDetailsExpanded, measureBlock, onFocusOut, scrollToSource: scrollList,
+} = useVirtualSearchResults(props, intro, list);
 
 function scrollToSource(source: string) {
   if (largeResults.value) {
     largeList.value?.showSource();
     return;
   }
-  const index = layout.value.sourcePositions.get(source);
-  if (index !== undefined) virtualizer.value.scrollToIndex(index, { align: 'start' });
+  scrollList(source);
 }
 
 defineExpose({ scrollToSource });

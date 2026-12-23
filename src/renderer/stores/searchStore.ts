@@ -6,18 +6,33 @@ import { usePendingOperations } from './usePendingOperations.ts';
 
 export const useSearchStore = defineStore('search', () => {
   const searchService = reactive(new SearchService());
-  const { state, publicState, run: withLoading } = usePendingOperations({
-    clients: searchService.clients, isSearching: searchService.isSearching, indexStatus: null as IndexStatus | null, connectionRevision: 0,
+  const {
+    state,
+    publicState,
+    run: withLoading,
+  } = usePendingOperations<{
+    clients: typeof searchService.clients;
+    isSearching: typeof searchService.isSearching;
+    indexStatus: IndexStatus | null;
+    connectionRevision: number;
+  }>({
+    clients: searchService.clients,
+    isSearching: searchService.isSearching,
+    indexStatus: null,
+    connectionRevision: 0,
   });
-  const createClient = (tabId: TabId) => withLoading(async () => {
-    const status = await searchService.createClient(tabId);
-    state.indexStatus = status;
-    return status;
-  });
+  const createClient = (tabId: TabId) =>
+    withLoading(async () => {
+      const status = await searchService.createClient(tabId);
+      state.indexStatus = status;
+      return status;
+    });
   const destroyClient = (tabId: TabId) => withLoading(() => searchService.destroyClient(tabId));
-  const search = (tabId: TabId, payload: SearchQuery, options?: SearchOptions) => searchService.search(tabId, payload, options);
+  const search = (tabId: TabId, payload: SearchQuery, options?: SearchOptions) =>
+    searchService.search(tabId, payload, options);
   const cancelSearch = (tabId: TabId) => searchService.cancelSearch(tabId);
-  const listDatabases = (payload?: Parameters<SearchService['listDatabases']>[0]) => withLoading(() => searchService.listDatabases(payload));
+  const listDatabases = (payload?: Parameters<SearchService['listDatabases']>[0]) =>
+    withLoading(() => searchService.listDatabases(payload));
   const getConfig = () => searchService.getConfig();
   async function setConfig(config: ConnectionDraft) {
     const saved = await searchService.setConfig(config);
@@ -30,7 +45,18 @@ export const useSearchStore = defineStore('search', () => {
     return state.indexStatus;
   }
   return {
-    state: publicState, searchService, createClient, destroyClient, search, baseSearch: search,
-    cancelSearch, listDatabases, databaseAll: listDatabases, getConfig, setConfig, testConnection, getIndexStatus,
+    state: publicState,
+    searchService,
+    createClient,
+    destroyClient,
+    search,
+    baseSearch: search,
+    cancelSearch,
+    listDatabases,
+    databaseAll: listDatabases,
+    getConfig,
+    setConfig,
+    testConnection,
+    getIndexStatus,
   };
 });

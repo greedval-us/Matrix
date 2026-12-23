@@ -1,4 +1,4 @@
-import { APP_DISPLAY_NAME } from '../../../../shared/constants/appDisplayName.js';
+import { APP_DISPLAY_NAME } from '../../../../shared/constants/appDisplayName.ts';
 import { paragraph, textRun, xml } from './wordMarkup.ts';
 
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';

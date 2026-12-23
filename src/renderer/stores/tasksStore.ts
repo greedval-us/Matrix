@@ -1,6 +1,6 @@
 import type { Task } from '../../shared/ipc/desktop';
 import { defineStore } from 'pinia';
-import { TasksService } from '../services/TasksService.js';
+import { TasksService } from '../services/TasksService.ts';
 import { usePendingOperations } from './usePendingOperations.ts';
 
 export const useTasksStore = defineStore('tasks', () => {
