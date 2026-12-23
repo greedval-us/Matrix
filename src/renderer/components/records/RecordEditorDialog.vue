@@ -2,7 +2,8 @@
 import { controlValue } from '../../formEvents.ts';
 import { computed, useId } from 'vue';
 import type { Editor } from '../../services/records/recordEdit';
-import { Save } from 'lucide-vue-next';
+import { Save, SquarePen } from 'lucide-vue-next';
+import DialogForm from '../ui/DialogForm.vue';
 import AppDialog from '../ui/AppDialog.vue';
 import { CONTROL_RECORD_FIELDS } from '../../../shared/constants/controlRecord.ts';
 
@@ -15,8 +16,8 @@ function save() { if (!props.busy) emit('save'); }
 </script>
 
 <template>
-  <AppDialog :title="editor.mode === 'create' ? 'Новая запись' : 'Редактировать запись'" :busy="busy" class="record-editor-dialog" @close="close">
-    <form class="record-editor-form" :aria-busy="busy" v-bind="error ? { 'aria-describedby': `${formId}-error` } : {}" @submit.prevent="save">
+  <AppDialog form-layout :icon="SquarePen" :title="editor.mode === 'create' ? 'Новая запись' : 'Редактировать запись'" :busy="busy" class="record-editor-dialog" @close="close">
+    <DialogForm class="record-editor-form" :aria-busy="busy" v-bind="error ? { 'aria-describedby': `${formId}-error` } : {}" @submit="save">
       <p v-if="editor.mode === 'edit'" class="record-editor-id">ID записи: <span>{{ editor.rowId }}</span></p>
       <div class="record-editor-fields">
         <div v-for="(field, index) in fields" :key="field.key" class="record-editor-field"
@@ -33,26 +34,27 @@ function save() { if (!props.busy) emit('save'); }
             @input="emit('change', field.key, controlValue($event))" />
         </div>
       </div>
-      <p v-if="error" :id="`${formId}-error`" class="mx-alert text-sm" role="alert">{{ error }}</p>
-      <div class="record-editor-actions">
+      <template #message>
+        <p v-if="error" :id="`${formId}-error`" class="mx-alert text-sm" role="alert">{{ error }}</p>
+      </template>
+      <template #actions>
+        <kbd class="mr-auto text-xs text-matrix-muted">Ctrl + Enter</kbd>
         <button type="button" class="mx-button" :disabled="busy" @click="close">Отмена</button>
-        <button type="submit" class="mx-button mx-button-primary" :disabled="busy"><Save aria-hidden="true" class="h-4 w-4" />{{ busy ? 'Сохраняем…' : 'Сохранить' }}</button>
-      </div>
-    </form>
+        <button type="submit" aria-keyshortcuts="Control+Enter" class="mx-button mx-button-primary" :disabled="busy"><Save aria-hidden="true" class="h-4 w-4" />{{ busy ? 'Сохраняем…' : 'Сохранить' }}</button>
+      </template>
+    </DialogForm>
   </AppDialog>
 </template>
 
 <style scoped>
 .record-editor-dialog { max-width: 640px; }
-.record-editor-form { display: grid; gap: 20px; }
 .record-editor-id { color: var(--mx-muted); font-size: 12px; overflow-wrap: anywhere; }
 .record-editor-id span { color: rgb(var(--mx-secondary-rgb)); }
-.record-editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.record-editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
 .record-editor-field { min-width: 0; }
 .record-editor-wide { grid-column: 1 / -1; }
-.record-editor-label { display: block; margin-bottom: 7px; color: rgb(var(--mx-secondary-rgb)); font-size: 13px; font-weight: 550; }
+.record-editor-label { display: block; margin-bottom: 5px; color: rgb(var(--mx-secondary-rgb)); font-size: 13px; font-weight: 550; }
 .record-editor-textarea { display: block; min-height: 84px; resize: vertical; }
 .record-editor-textarea[name="date_of_birth"] { min-height: 42px; }
-.record-editor-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 560px) { .record-editor-fields { grid-template-columns: minmax(0, 1fr); } }
 </style>

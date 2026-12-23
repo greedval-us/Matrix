@@ -1,6 +1,6 @@
 import { errorMessage } from '../utils/errorMessage.ts';
 import type { IndexStatus, PublicConfig } from '../../shared/ipc/search';
-import { computed, ref, shallowRef, type Ref } from 'vue';
+import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { DEFAULT_SERVER_CONFIG } from '../../shared/constants/serverConfig.ts';
 import { useSearchStore } from '../stores/searchStore.ts';
 
@@ -9,6 +9,8 @@ type ConnectionApi = Pick<ReturnType<typeof useSearchStore>, 'getConfig' | 'setC
 
 export function useConnectionSettings({ searchAPI = useSearchStore() }: { searchAPI?: ConnectionApi } = {}) {
   const config = ref<ConnectionForm>({ endpoint: DEFAULT_SERVER_CONFIG.endpoint, apiKey: '', hasApiKey: false, hasBundledCertificate: false });
+  const savedEndpoint = shallowRef(config.value.endpoint);
+  const dirty = computed(() => config.value.endpoint !== savedEndpoint.value || config.value.apiKey !== '');
   const indexStatus = shallowRef<IndexStatus | null>(null);
   const loading = shallowRef(true);
   const saving = shallowRef(false);
@@ -26,6 +28,7 @@ export function useConnectionSettings({ searchAPI = useSearchStore() }: { search
   }
 
   function applyConfig(value: PublicConfig) {
+    savedEndpoint.value = value.endpoint;
     config.value = { ...config.value, ...value, apiKey: '' };
   }
 
@@ -43,11 +46,24 @@ export function useConnectionSettings({ searchAPI = useSearchStore() }: { search
     }
   }
 
-  function beginAction(flag: Ref<boolean>) {
-    flag.value = true;
+  function clearFeedback() {
     message.value = '';
     error.value = '';
     indexStatus.value = null;
+  }
+
+  watch([() => config.value.endpoint, () => config.value.apiKey], clearFeedback, { flush: 'sync' });
+
+  function resetDraft() {
+    if (busy.value) return;
+    config.value.endpoint = savedEndpoint.value;
+    config.value.apiKey = '';
+    clearFeedback();
+  }
+
+  function beginAction(flag: Ref<boolean>) {
+    flag.value = true;
+    clearFeedback();
   }
 
   async function saveConfig() {
@@ -76,6 +92,6 @@ export function useConnectionSettings({ searchAPI = useSearchStore() }: { search
     }
   }
 
-  return { config, indexStatus, loading, saving, testing, message, error, busy,
+  return { config, dirty, resetDraft, indexStatus, loading, saving, testing, message, error, busy,
     certificateLabel, loadConfig, saveConfig, testConnection };
 }

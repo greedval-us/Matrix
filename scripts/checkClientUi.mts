@@ -86,6 +86,20 @@ try {
   assert.match(continuation, /Запись 52/);
   assert.doesNotMatch(continuation, /Сохранить источник|Запись 50|Показать ещё/);
 
+  const resultTable = await renderComponent('/components/search/SearchSourceCard.vue', {
+    tabular: true,
+    recordOffset: 36,
+    base: { source: 'table', name: 'Архив', data: [
+      [['number', '001'], ['number', '002'], ['blank', '   ']],
+      [['mail', '<email>'], ['number', '003']],
+    ] },
+    fieldLabel: (key: string) => key,
+  });
+  assert.match(resultTable, /data-record-number="37"[\s\S]*001[\s\S]*002[\s\S]*—/);
+  assert.match(resultTable, /data-record-number="38"[\s\S]*003[\s\S]*&lt;email&gt;/);
+  assert.doesNotMatch(resultTable, /blank/);
+  assert.equal(resultTable.match(/title="Скопировать значение"/g)?.length, 4);
+
   const resultFields = [
     ['null-field', null],
     ['missing-field', undefined],

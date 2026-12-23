@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue';
-import { RefreshCw } from 'lucide-vue-next';
+import { Activity, RefreshCw } from 'lucide-vue-next';
+import SectionTitle from '../components/ui/SectionTitle.vue';
 import PageHeading from '../components/ui/PageHeading.vue';
 import { formatIndexStatus, useIndexStatus, PERCENT_COMPLETE } from '../composables/useIndexStatus.ts';
+import { useSearchStore } from '../stores/searchStore.ts';
 
-const { status, config, loading, error, progress, refresh, start, stop } = useIndexStatus();
+const { status, config, loading, error, progress, refresh, start, stop } = useIndexStatus({ searchAPI: useSearchStore() });
 onMounted(start);
 onBeforeUnmount(stop);
 </script>
@@ -18,10 +20,10 @@ onBeforeUnmount(stop);
       </button>
     </PageHeading>
     <section class="mx-panel overflow-hidden" aria-labelledby="index-title">
-      <div class="p-5 md:p-7">
+      <div class="mx-panel-body">
         <div class="flex items-center justify-between gap-4">
           <div>
-            <h2 id="index-title" class="text-base font-semibold">Поисковый индекс</h2>
+            <SectionTitle id="index-title" :icon="Activity" title="Поисковый индекс" />
             <p v-if="status || !error" class="mt-1 text-sm text-matrix-muted">
               {{ status ? formatIndexStatus(status.status) : 'Проверяем состояние…' }}
             </p>
@@ -46,13 +48,13 @@ onBeforeUnmount(stop);
           </p>
         </template>
       </div>
-      <dl v-if="config" class="grid gap-4 border-t border-matrix-border px-5 py-4 text-sm sm:grid-cols-2 md:px-7">
+      <dl v-if="config" class="mx-panel-body grid gap-4 border-t border-matrix-border text-sm sm:grid-cols-2">
         <div>
           <dt class="text-xs text-matrix-muted">Сервер поиска</dt>
           <dd class="mt-1 break-all font-medium">{{ config.endpoint || 'Не настроен' }}</dd>
         </div>
         <div>
-          <dt class="text-xs text-matrix-muted">Доступ по TLS</dt>
+          <dt class="text-xs text-matrix-muted">Ключ доступа</dt>
           <dd class="mt-1 font-medium">{{ config.hasApiKey ? 'API-ключ настроен' : 'Требуется API-ключ' }}</dd>
         </div>
       </dl>

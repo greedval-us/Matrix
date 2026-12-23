@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue';
-import { ChevronDown, Database } from 'lucide-vue-next';
+import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue';
+import { ArrowDown, ChevronDown, Database } from 'lucide-vue-next';
+import SearchBox from '../ui/SearchBox.vue';
 import SearchIcons from './SearchIcons.vue';
 import SearchInputs from './SearchInputs.vue';
 import SearchButton from './SearchButton.vue';
@@ -18,11 +19,31 @@ const wideLayout = shallowRef(false);
 const viewport = computed(() => wideLayout.value ? resultsPane.value : tabContent.value);
 const scrollLead = computed(() => wideLayout.value ? null : inspector.value);
 const searchResults = useSearchResults({ tabId: () => props.tabId, searchUI });
-const { bases: baseGroups, activeBase } = searchResults;
+const { bases: baseGroups, activeBase, hasSearched } = searchResults;
+const sourceFilter = shallowRef('');
+const visibleSources = computed(() => {
+  const text = sourceFilter.value.trim().toLowerCase();
+  return text ? baseGroups.value.filter(base => base.name.toLowerCase().includes(text)) : baseGroups.value;
+});
+const collecting = computed(() => searchUI.getReportState(props.tabId)?.loading);
+watch(searchResults.loading, loading => {
+  if (loading) sourceFilter.value = '';
+});
+watch(collecting, loading => {
+  if (loading) {
+    resultsPane.value?.scrollTo({ top: 0 });
+    if (!wideLayout.value) showResults();
+  }
+}, { flush: 'post' });
 let layoutMedia: MediaQueryList;
 
 function updateLayout() {
   wideLayout.value = layoutMedia.matches;
+}
+
+function showResults() {
+  resultsPane.value?.focus({ preventScroll: true });
+  resultsPane.value?.scrollIntoView({ block: 'start' });
 }
 
 onMounted(() => {
@@ -54,31 +75,40 @@ async function showSource(source: string) {
   >
     <aside
       ref="inspector"
-      class="search-inspector space-y-5 border-b border-matrix-border p-5 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:p-6"
+      class="search-inspector space-y-3 border-b border-matrix-border px-4 py-4 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:p-5"
     >
       <div>
-        <h1 class="mb-4 text-xl font-semibold tracking-tight">Поля поиска</h1>
+        <div class="mb-3 flex items-center justify-between">
+          <h1 class="text-xl font-semibold tracking-tight">Поля поиска</h1>
+          <button v-if="!wideLayout && (hasSearched || collecting)" type="button" class="mx-text-action" @click="showResults">
+            К результатам <ArrowDown aria-hidden="true" class="h-4 w-4" />
+          </button>
+        </div>
         <SearchIcons :tab-id="tabId" />
       </div>
-      <form class="space-y-5" @submit.prevent="submitSearch">
+      <form class="space-y-4" @submit.prevent="submitSearch">
         <SearchInputs :tab-id="tabId" />
         <SearchButton :tab-id="tabId" />
       </form>
-      <details v-if="baseGroups.length" open class="border-t border-matrix-border pt-5">
+      <details v-if="baseGroups.length" open class="border-t border-matrix-border pt-3">
         <summary
-          class="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-matrix-secondary"
+          class="source-toggle flex cursor-pointer items-center gap-2 text-[13px] font-medium text-matrix-secondary"
         >
           <Database aria-hidden="true" class="h-3.5 w-3.5" />Источники
           <span class="mx-badge ml-auto">{{ baseGroups.length }}</span
           ><ChevronDown aria-hidden="true" class="h-3 w-3" />
         </summary>
-        <div class="mt-3 space-y-1">
+        <SearchBox v-if="baseGroups.length > 5" v-model="sourceFilter" compact class="mt-2"
+          label="Найти источник" />
+        <div class="source-links mt-2 space-y-1">
+          <p v-if="!visibleSources.length" role="status" class="text-xs text-matrix-muted">Нет подходящих источников</p>
           <button
-            v-for="base in baseGroups"
+            v-for="base in visibleSources"
             :key="base.source"
+            :aria-current="activeBase === base.source"
             type="button"
             :class="[
-              'search-source-link flex w-full items-start justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-[13px]',
+              'search-source-link flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-[13px]',
               activeBase === base.source
                 ? 'bg-matrix-accent/10 text-matrix-accent'
                 : 'text-matrix-muted hover:bg-matrix-raised',
@@ -93,7 +123,8 @@ async function showSource(source: string) {
     </aside>
     <section
       ref="resultsPane"
-      class="min-h-0 min-w-0 lg:overflow-y-auto"
+      tabindex="-1"
+      class="min-h-0 min-w-0 focus-visible:-outline-offset-4 lg:overflow-y-auto"
       aria-label="Результаты поиска"
     >
       <SearchResults ref="results" :tab-id="tabId" :state="searchResults"
@@ -104,5 +135,11 @@ async function showSource(source: string) {
 
 <style scoped>
 .search-inspector { background: rgb(var(--mx-rail-rgb) / 0.46); }
+@media (max-width: 1023px) {
+  .source-links { max-height: 24vh; overflow-y: auto; }
+}
+.source-toggle { margin-left: 0; }
+.source-toggle > svg:last-child { transition: transform var(--mx-motion-standard); }
+details[open] > .source-toggle > svg:last-child { transform: rotate(180deg); }
 .search-source-link { transition: background var(--mx-motion-fast), color var(--mx-motion-fast); }
 </style>

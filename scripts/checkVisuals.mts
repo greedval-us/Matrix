@@ -204,7 +204,8 @@ function registerFixtureApis() {
   handle(channels.search.listDatabases, () => fixtureConfig.endpoint === 'alternate.invalid:50051'
     ? [{ name_table: 'alternate', name: 'Каталог второго подключения', count: '1' }] : [
     { name_table: 'visual_fixture', name: 'Демонстрационный каталог', type: 'Контакты',
-      info: 'Искусственные записи для проверки интерфейса.', relevance_date: '2026', count: '24000', trust: '1' },
+      info: 'Искусственные записи для проверки интерфейса.', relevance_date: '2026', count: '24000', trust: '1',
+      country: 'Тестовые данные', search_number: '1', search_mail: '1', search_inn: '0' },
     { name_table: 'visual_archive', name: 'Тестовый архив', type: 'Архив',
       info: 'Пример недоступного источника.', relevance_date: '2025', count: '1800', trust: '0' },
   ]);
@@ -712,6 +713,18 @@ async function runVisualChecks() {
   assert.equal(await evaluate(() => document.documentElement.dataset.appearance), 'light');
   await checkPrimaryAccent('light');
   await capture('home-light');
+  await evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', ctrlKey: true })));
+  assert.ok(await evaluate(() => document.activeElement?.matches('.quick-search input')));
+  await evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', ctrlKey: true })));
+  await waitFor(() => document.activeElement?.matches('.quick-navigation [role="combobox"]'));
+  await capture('quick-navigation-light');
+  await setInput('.quick-navigation input', 'раздел каталог');
+  await waitFor(() => document.querySelectorAll('.quick-navigation [role="option"]').length === 1);
+  await evaluate(() => required<HTMLElement>('.quick-navigation input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+  await waitFor(() => location.hash === '#/database' && !document.querySelector('dialog'));
+  await navigate('/');
+  checks.push('Ctrl+F focuses the page search and Ctrl+K finds sections by multiple words');
 
   const sidebarWidth = () => required<HTMLElement>('.app-sidebar').getBoundingClientRect().width;
   const expandedWidth = await evaluate(sidebarWidth);
@@ -740,6 +753,8 @@ async function runVisualChecks() {
   await click(modalButton);
   await waitFor(() => document.querySelector('dialog')?.open);
   assert.equal(await evaluate(() => document.activeElement?.tagName), 'TEXTAREA');
+  await evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', ctrlKey: true })));
+  assert.equal(await evaluate(() => document.querySelectorAll('dialog[open]').length), 1);
   await capture('note-dialog-light');
   await mainWindow.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {
     type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27,
@@ -766,6 +781,7 @@ async function runVisualChecks() {
     phoneButton.click();
   });
   await waitFor(() => Boolean(document.querySelector('input[id$="-number"]')));
+  await waitFor(() => document.activeElement?.matches('input[id$="-number"]'));
   await click('button[aria-label="Подсказка по формату"]');
   assert.ok(await evaluate(() => document.querySelector('[role="tooltip"]')?.textContent.includes('кодом страны')));
   await evaluate(() => present(document.activeElement, 'focused element').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
@@ -794,6 +810,14 @@ async function runVisualChecks() {
   assert.equal(sessions.size, 0, 'Search session must be disposed after success');
   await checkPdfDownload();
   await capture('search-light');
+  await click('.results-layout input[value="table"]');
+  await waitFor(() => document.querySelectorAll('.result-grid tbody tr').length === 2);
+  assert.equal(await evaluate(() => document.querySelectorAll('.result-grid tbody .search-copy-action').length), 7);
+  assert.equal(await evaluate(() => required<HTMLElement>('.result-grid tbody tr:last-child td:last-child').textContent.trim()), '—');
+  await capture('search-table-light');
+  await click('.results-layout input[value="cards"]');
+  await waitFor(() => document.querySelectorAll('article[data-base-name] .mx-record').length === 2);
+  checks.push('Results: switching between cards and tables keeps both rows and copy actions');
 
   await click(modalButton);
   await setInput('dialog textarea', 'Для следующей проверки пригодится демонстрационный каталог.');
@@ -807,14 +831,83 @@ async function runVisualChecks() {
   await waitFor(() => document.querySelector('.home-organizer')?.textContent.includes('Проверить каталог источников'));
   assert.ok(await evaluate(() => document.querySelector('.home-organizer')?.textContent.includes('демонстрационный каталог')));
   await capture('home-populated-light');
+  await click('button[aria-label="Завершить задачу"]');
+  await clickText('Скрыть готовые');
+  await waitFor(() => document.body.textContent.includes('Все задачи выполнены'));
+  await clickText('Показать все');
+  await click('button[aria-label="Возобновить задачу"]');
+  await setInput('input[aria-label="Поиск по истории"]', 'xyz');
+  await waitFor(() => document.body.textContent.includes('В истории нет совпадений'));
+  await click('button[aria-label="Очистить поиск по истории"]');
+  await waitFor(() => Boolean(document.querySelector('.history-row')));
+  await click('button[aria-label="Очистить историю"]');
+  await clickText('Отмена', 'dialog button');
+  assert.ok(await evaluate(() => Boolean(document.querySelector('.history-row'))));
+  await setInput('.quick-search select', 'mail');
+  await setInput('.quick-search input', 'draft@example.test');
+  await clickText('Расширенный поиск');
+  await waitFor(() => document.querySelector<HTMLInputElement>('input[id$="-mail"]')?.value === 'draft@example.test');
+  assert.ok(await evaluate(() => Boolean(document.querySelector('.search-results-empty'))));
+  await click('.search-tab-active .search-tab-close');
+  await navigate('/');
+  await setInput('.quick-search input', '79000000000');
+  await click('.quick-search button[type="submit"]');
+  await waitFor(() => document.body.textContent.includes('Запрос завершён'));
+  assert.equal(await evaluate(() => document.querySelectorAll('.search-tab').length), 2);
+  await evaluate(() => required<HTMLElement>('.search-tab-active [aria-current]').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'F2', bubbles: true })));
+  await setInput('input[aria-label="Название вкладки"]', 'Новое название');
+  await evaluate(() => required<HTMLElement>('.search-tab-active input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  await waitFor(() => document.activeElement?.matches('.search-tab-active [aria-current]'));
+  assert.equal(await evaluate(() => document.activeElement?.textContent.trim()), '79000000000');
+  await click('.search-tab-active .search-tab-close');
+  checks.push('Home: task filters, history filtering and clear cancellation, quick search, draft transfer and keyboard rename cancellation');
   checks.push('Home: one local add action per list, global shortcuts from search, saved note and task visible');
 
   await navigate('/settings');
   await waitFor(() => Boolean([...document.querySelectorAll('input')].find(input => input.value === 'preview.invalid:50051')));
   await capture('settings-light');
+  await setInput('.connection-settings input', 'draft.invalid:50051');
+  await waitFor(() => Boolean(document.querySelector('.draft-indicator')));
+  await click('input[name="settings-section"][value="appearance"]');
+  await capture('settings-appearance-light');
+  await click('input[value="dark"]');
+  await waitFor(() => document.documentElement.dataset.appearance === 'dark');
+  await capture('settings-appearance-dark');
+  await click('input[value="light"]');
+  await click('input[value="comfortable"]');
+  assert.equal(await evaluate(() => document.documentElement.dataset.density), 'comfortable');
+  assert.equal(await evaluate(() => localStorage.getItem('matrix:density')), 'comfortable');
+  await capture('settings-comfortable-light');
+  await click('input[value="compact"]');
+  assert.equal(await evaluate(() => document.documentElement.dataset.density), 'compact');
+  await click('input[name="settings-section"][value="connection"]');
+  assert.equal(await evaluate(() => required<HTMLInputElement>('.connection-settings input').value), 'draft.invalid:50051');
+  await clickText('Отменить правки');
+  assert.equal(await evaluate(() => required<HTMLInputElement>('.connection-settings input').value), 'preview.invalid:50051');
+  assert.equal(await evaluate(() => required<HTMLButtonElement>('.connection-settings button[type="submit"]').disabled), true);
+  checks.push('Settings: drafts survive theme switches and can be discarded without saving');
+  checks.push('Appearance: both densities apply immediately and the selection is persisted');
   await navigate('/database');
   await waitFor(() => document.querySelectorAll('tbody tr').length === 2);
   await capture('catalogue-light');
+  await click('.verified-toggle');
+  await waitFor(() => document.querySelectorAll('tbody tr').length === 1);
+  await click('.source-open');
+  await waitFor(() => Boolean(document.querySelector('dialog.source-dialog[open]')));
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.source-dialog li')].map(item => item.textContent)), ['Телефон', 'Email']);
+  await capture('catalogue-details-light');
+  await click('.source-dialog button[aria-label="Закрыть окно"]');
+  await waitFor(() => !document.querySelector('dialog'));
+  assert.ok(await evaluate(() => document.activeElement?.matches('.source-open')));
+  await click('button[aria-label="Сбросить фильтры"]');
+  await waitFor(() => document.querySelectorAll('tbody tr').length === 2);
+  checks.push('Catalogue: verified filter, source metadata, keyboard focus restoration and reset');
+  await setInput('.mx-page input[type="search"]', 'архив');
+  await waitFor(() => document.querySelectorAll('tbody tr').length === 1);
+  await click('button[aria-label="Очистить поиск по названию или описанию"]');
+  await waitFor(() => document.querySelectorAll('tbody tr').length === 2);
   await navigate('/package-search');
   await waitFor(() => document.querySelector('textarea')?.placeholder === 'Каждое значение — с новой строки');
   await evaluate(() => {
@@ -835,6 +928,12 @@ async function runVisualChecks() {
   await waitFor(() => !document.body.textContent.includes('Загружаем рабочее пространство'));
   await checkPrimaryAccent('dark');
   await capture('home-dark');
+  await click('.quick-trigger');
+  await setInput('.quick-navigation input', '79000000000');
+  await waitFor(() => document.querySelector('.quick-navigation [aria-selected="true"]')?.textContent.includes('Вкладка'));
+  await capture('quick-navigation-tab-dark');
+  await click('.quick-navigation [aria-selected="true"]');
+  await waitFor(() => document.querySelector('.search-tab-active')?.textContent.includes('79000000000'));
   await navigate('/search');
   await capture('search-dark');
   await navigate('/database');
@@ -861,8 +960,17 @@ async function runVisualChecks() {
   });
   await navigate('/search');
   await capture('search-minimum-light');
+  await clickText('К результатам');
+  await waitFor(() => document.activeElement?.matches('section[aria-label="Результаты поиска"]'));
   await navigate('/');
   await capture('home-minimum-light');
+  await click('.quick-trigger');
+  await capture('quick-navigation-minimum-light');
+  await evaluate(() => required<HTMLElement>('.quick-navigation input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
+  await waitFor(() => document.querySelector('.quick-navigation [role="option"]:last-child')?.getAttribute('aria-selected') === 'true');
+  await click('dialog button[aria-label="Закрыть окно"]');
+  assert.ok(await evaluate(() => document.activeElement?.matches('.quick-trigger')));
   assert.ok(await evaluate(() => {
     const menu = required<HTMLElement>('#sidebar-navigation');
     return menu.scrollHeight <= menu.clientHeight + 1;
@@ -871,6 +979,8 @@ async function runVisualChecks() {
   await capture('catalogue-minimum-light');
   await navigate('/package-search');
   await capture('batch-minimum-light');
+  assert.ok(await evaluate(() => required<HTMLElement>('.package-form button[type="submit"]')
+    .getBoundingClientRect().bottom <= innerHeight), 'Batch submit should fit the minimum window');
   await navigate('/settings');
   await capture('settings-minimum-light');
   await navigate('/info');
@@ -1153,7 +1263,8 @@ async function runRecordsCrudChecks() {
   await setInput('.records-filter-form [name="initiator"]', 'Иванов');
   await setInput('.records-filter-form [name="location"]', 'В РФ');
   await capture('records-column-filters-light');
-  await clickText('Применить', '.records-filter-form button');
+  await evaluate(() => required<HTMLInputElement>('.records-filter-form [name="initiator"]')
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })));
   await waitFor(() => !document.querySelector('.records-filter-form') &&
     document.querySelectorAll('.records-row').length === 10);
   assert.deepEqual(lastRecordRequest().filters, { initiator: 'Иванов', location: 'В РФ' });
@@ -1161,6 +1272,11 @@ async function runRecordsCrudChecks() {
   await setInput('.records-search-input', 'record-1');
   await waitForFixture(() => lastRecordRequest().query === 'record-1');
   assert.deepEqual(lastRecordRequest().filters, { initiator: 'Иванов', location: 'В РФ' });
+  await capture('records-active-filters-light');
+  await click('.filter-chip[data-field="initiator"]');
+  await waitForFixture(() => !lastRecordRequest().filters?.initiator);
+  assert.deepEqual(lastRecordRequest().filters, { location: 'В РФ' });
+  assert.equal(lastRecordRequest().query, 'record-1');
   await click('.records-filters-toggle');
   assert.equal(await evaluate(() => required<HTMLSelectElement>('.records-filter-form [name="location"]').value), 'В РФ');
   await clickText('Сбросить фильтры', '.records-filter-form button');
@@ -1248,7 +1364,13 @@ async function runRecordsCrudChecks() {
   await capture('records-editor-minimum-dark');
   assert.equal(await evaluate(() => {
     const dialog = required<HTMLDialogElement>('dialog');
-    return dialog.scrollHeight > dialog.clientHeight && dialog.getBoundingClientRect().width <= innerWidth;
+    const body = required<HTMLElement>('.record-editor-form .dialog-body');
+    const save = required<HTMLElement>('.record-editor-form [type="submit"]');
+    const top = save.getBoundingClientRect().top;
+    body.scrollTop = body.scrollHeight;
+    return body.scrollTop > 0 && save.getBoundingClientRect().top === top &&
+      save.getBoundingClientRect().bottom <= dialog.getBoundingClientRect().bottom &&
+      dialog.scrollHeight === dialog.clientHeight && dialog.getBoundingClientRect().width <= innerWidth;
   }), true);
   await clickText('Отмена', 'dialog button');
   await click('button[aria-label="Включить светлую тему"]');
@@ -1558,6 +1680,10 @@ async function checkDenseReportGraph() {
       const matches = document.querySelectorAll(selector);
       return matches.length === 1 && matches[0]?.getAttribute('aria-label')?.includes(name);
     }, nodes, targetName);
+    await click(`${modal} .graph-explore`);
+    await waitFor(selector => document.querySelectorAll(selector).length > 1, nodes);
+    await clickText('Вернуться к обзору', `${modal} button`);
+    await waitFor(selector => document.querySelectorAll(selector).length === 1, nodes);
     await setInput(search, '');
     await waitFor(selector => document.querySelectorAll(selector).length === 25, nodes);
 
@@ -1745,8 +1871,12 @@ async function runReportChecks() {
     Boolean(document.querySelector(passport)), passportNode);
   const streamedEdges = await evaluate(readPhonePassportEdges, phoneNode, passportNode);
   assertSharedPhonePassportEdge(streamedEdges);
-  await click('.report-cancel-action');
+  await capture('search-report-collecting-light');
+  await click('.report-graph-expand[aria-expanded="false"]');
+  await waitFor(() => Boolean(document.querySelector('dialog[open] .collection-status')));
+  await click('dialog[open] .report-cancel-action');
   await waitFor(() => document.querySelector('.report-panel h3')?.textContent === 'Сбор отчёта остановлен');
+  await click('dialog[open] .report-graph-expand');
   assert.deepEqual(await evaluate(readPhonePassportEdges, phoneNode, passportNode), streamedEdges,
     'Stopping a report must preserve the graph already shown during collection');
   assert.equal(reportFixture.requests.length, beforeCancel + 1, 'Cancellation must prevent the next identifier request');
@@ -1759,6 +1889,13 @@ async function runReportChecks() {
   assert.equal(await evaluate(() => [...required<HTMLSelectElement>('select').options].some(option => ['fio', 'date_of_birth'].includes(option.value))), false);
   await setInput('textarea', '79000000000\n7 (900) 000-00-00\n79000000001\n790%');
   await capture('batch-report-light');
+  assert.ok(await evaluate(() => required<HTMLElement>('.report-plan').textContent.includes('Повторов 1')));
+  assert.ok(await evaluate(() => required<HTMLElement>('.package-form').textContent.includes('К сохранению · 2 файла')));
+  await click('.find-invalid');
+  assert.equal(await evaluate(() => {
+    const input = required<HTMLTextAreaElement>('#package-query-values');
+    return input.value.slice(input.selectionStart, input.selectionEnd);
+  }), '790%');
   const beforeFolderCancel = reportFixture.requests.length;
   await clickText('Собрать отчёты');
   assert.equal(reportFixture.requests.length, beforeFolderCancel, 'Cancelled folder must not start report queries');
@@ -1771,6 +1908,8 @@ async function runReportChecks() {
   assert.equal(sessions.size, 0);
   checks.push('Batch report: DOCX mode, exact fields only, canonical seed deduplication, invalid input filtering, destination cancellation');
   await capture('batch-report-completed-light');
+  assert.equal(await evaluate(() => required<HTMLProgressElement>('.batch-status progress').value), 2);
+  assert.ok(await evaluate(() => required<HTMLElement>('.batch-status').textContent.includes('Сохранено · 2 файла')));
   assert.deepEqual(rendererErrors, [], 'Report UI must not log runtime errors');
 }
 
@@ -1781,6 +1920,11 @@ async function runBatchLogChecks() {
   reportFixture.folderOutcome = 'success';
   await clickText('Начать поиск');
   await waitFor(() => document.querySelector('ol li:last-child')?.textContent.includes('Пакетный поиск завершён.'));
+  await setInput('input[aria-label="Поиск по журналу"]', 'Запрос 24 из 75');
+  await waitFor(() => document.querySelectorAll('ol li').length === 1);
+  await click('button[aria-label="Очистить поиск по журналу"]');
+  await waitFor(() => document.querySelectorAll('ol li').length === 100);
+  checks.push('Batch: progress counts written documents and log search includes earlier pages');
   assert.equal(await evaluate(() => document.querySelectorAll('ol li').length), 100);
   assert.ok(await evaluate(() => required<HTMLElement>('ol').textContent.includes('Сохранено: 75-')));
   await click('button[aria-label="Предыдущие события"]');
@@ -1796,7 +1940,7 @@ async function checkCatalogConnectionChange() {
   await navigate('/database');
   await waitFor(() => document.querySelector('tbody')?.textContent.includes('Демонстрационный каталог'));
   await navigate('/settings');
-  await waitFor(() => document.querySelector('input')?.value === 'preview.invalid:50051');
+  await waitFor(() => document.querySelector<HTMLInputElement>('.connection-settings input')?.value === 'preview.invalid:50051');
   await setInput('form input', 'alternate.invalid:50051');
   await click('form button[type="submit"]');
   await waitFor(() => document.body.textContent.includes('Настройки подключения сохранены'));
@@ -1818,6 +1962,10 @@ async function runSearchScrollChecks() {
   assert.equal(await evaluate(() => Number(required<HTMLElement>('.search-result-status .tabular-nums').textContent.replace(/\s/g, ''))), 2480);
   const renderedRecords = await evaluate(() => document.querySelectorAll('.search-results-page .mx-record').length);
   assert.ok(renderedRecords > 0 && renderedRecords < 100, `Too many rendered search results: ${renderedRecords}`);
+  await setInput('input[aria-label="Найти источник"]', LARGE_SOURCE_NAME);
+  await waitFor(() => document.querySelectorAll('.search-source-link').length === 1);
+  await setInput('input[aria-label="Найти источник"]', '');
+  await waitFor(() => document.querySelectorAll('.search-source-link').length === 41);
   assert.equal(await evaluate(() => required<HTMLElement>('.search-results-page').textContent.includes('Показать ещё')), false);
 
   const jumpToLargeSource = async () => {
@@ -1885,6 +2033,14 @@ async function runSearchScrollChecks() {
   }, DISK_SOURCE_SIZE);
   assert.equal(diskSearchReads.at(-1), DISK_SOURCE_SIZE - 36);
   assert.ok(await evaluate(() => document.querySelectorAll('.search-results-page .mx-record').length <= 36));
+  await click('.results-layout input[value="table"]');
+  await waitFor(() => document.querySelectorAll('.large-search-list .result-grid tbody tr').length === 36);
+  await setInput('input[id^="search-row-"]', String(DISK_SOURCE_SIZE));
+  await clickText('Перейти');
+  await waitFor(size => document.querySelector(`.result-grid [data-record-number="${size}"]`)?.textContent
+    .includes(`Тестовая строка ${size}`), DISK_SOURCE_SIZE);
+  await assertNoHorizontalOverflow('Disk search in table view');
+  checks.push('Disk-backed search: table mode keeps global row numbers and bounds rendered rows');
   checks.push('Disk-backed search: automatic scroll, direct jump to row 500000, bounded result windows');
 }
 

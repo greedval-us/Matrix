@@ -20,7 +20,7 @@ interface VirtualList {
 
 type ElementRef = Readonly<Ref<HTMLElement | null>>;
 
-export function useVirtualSearchResults(props: VirtualList, intro: ElementRef, list: ElementRef) {
+export function useVirtualSearchResults(props: VirtualList, intro: ElementRef, list: ElementRef, tabular: Readonly<Ref<boolean>>) {
   const { groups, results } = props.state;
   const scrollMargin = shallowRef(0);
   const expandedSources = shallowReactive(new Set<string>());
@@ -31,8 +31,8 @@ export function useVirtualSearchResults(props: VirtualList, intro: ElementRef, l
     const sourcePositions = new Map<string, number>();
     for (const base of groups.value) {
       sourcePositions.set(base.source, blocks.length);
-      for (const { start, end } of searchBlocks(base.data.length, true)) {
-        blocks.push({ key: `${base.source}:${start}`, base, start, end });
+      for (const { start, end } of searchBlocks(base.data.length, true, tabular.value)) {
+        blocks.push({ key: `${tabular.value}:${base.source}:${start}`, base, start, end });
       }
     }
     return { blocks, sourcePositions };
@@ -45,7 +45,12 @@ export function useVirtualSearchResults(props: VirtualList, intro: ElementRef, l
       count: blocks.length,
       getScrollElement: () => props.viewport ?? null,
       getItemKey: (index: number) => blocks[index]?.key ?? index,
-      estimateSize: (index: number) => blocks[index] ? estimateBlockSize(blocks[index]) : 0,
+      estimateSize(index: number) {
+        const block = blocks[index];
+        if (!block) return 0;
+        if (!tabular.value) return estimateBlockSize(block);
+        return (block.start === 0 ? 100 : 0) + 36 + (block.end - block.start) * 52;
+      },
       scrollMargin: scrollMargin.value,
       scrollPaddingStart: 16,
       useAnimationFrameWithResizeObserver: true,
@@ -87,6 +92,7 @@ export function useVirtualSearchResults(props: VirtualList, intro: ElementRef, l
     });
   }, { flush: 'post' });
 
+  watch(tabular, () => virtualizer.value.measure());
   watch(results, () => {
     expandedSources.clear();
     focusedKey.value = null;

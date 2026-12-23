@@ -11,6 +11,8 @@ type SortKey = typeof CATALOG_COLUMNS[number]['key'];
 interface CatalogState {
   rows: CatalogRow[];
   selectedType: string;
+  verifiedOnly: boolean;
+  query: string;
   sortKey: SortKey | null;
   sortDirection: typeof SORT_ASCENDING | typeof SORT_DESCENDING;
   page: number;
@@ -20,7 +22,7 @@ interface CatalogState {
 
 function initialState(): CatalogState {
   return {
-    rows: [], selectedType: ALL_SOURCE_TYPES, sortKey: null, sortDirection: SORT_ASCENDING,
+    rows: [], query: '', selectedType: ALL_SOURCE_TYPES, verifiedOnly: false, sortKey: null, sortDirection: SORT_ASCENDING,
     page: 1, loading: false, error: null,
   };
 }
@@ -31,6 +33,7 @@ export const useDatabaseStore = defineStore('database', () => {
   let requestVersion = 0;
   const state = reactive(initialState());
   const types = computed(() => getCatalogTypes(state.rows));
+  const filtered = computed(() => Boolean(state.query.trim()) || state.selectedType !== ALL_SOURCE_TYPES || state.verifiedOnly);
   const filteredRows = computed(() => selectCatalogRows(state.rows, state));
   const filteredCountSum = computed(() => sumCatalogCounts(filteredRows.value));
   const filteredRowCount = computed(() => filteredRows.value.length);
@@ -44,6 +47,7 @@ export const useDatabaseStore = defineStore('database', () => {
       const rows = await searchStore.listDatabases({ request: 'catalog' });
       if (version !== requestVersion) return;
       state.rows = rows;
+      if (!types.value.includes(state.selectedType)) setFilter(ALL_SOURCE_TYPES);
       setPage(state.page);
     } catch (error) {
       if (version === requestVersion) state.error = errorMessage(error);
@@ -56,7 +60,18 @@ export const useDatabaseStore = defineStore('database', () => {
     state.sortKey = key;
     state.page = 1;
   }
+  const setQuery = (value: string) => { state.query = value; state.page = 1; };
   const setFilter = (type: string) => { state.selectedType = type; state.page = 1; };
+  function toggleVerified() {
+    state.verifiedOnly = !state.verifiedOnly;
+    state.page = 1;
+  }
+  function clearFilters() {
+    state.query = '';
+    state.selectedType = ALL_SOURCE_TYPES;
+    state.verifiedOnly = false;
+    state.page = 1;
+  }
   function setPage(page: number) {
     state.page = Math.min(pageCount.value, Math.max(1, Number.isSafeInteger(page) ? page : 1));
   }
@@ -65,5 +80,5 @@ export const useDatabaseStore = defineStore('database', () => {
     Object.assign(state, initialState());
   }
   watch(connectionRevision, reset, { flush: 'sync' });
-  return { state, connectionRevision, types, filteredRows, filteredCountSum, filteredRowCount, pagedRows, pageCount, fetchAll, setSort, setFilter, setPage, reset };
+  return { state, connectionRevision, types, filtered, toggleVerified, clearFilters, filteredRows, filteredCountSum, filteredRowCount, pagedRows, pageCount, fetchAll, setSort, setFilter, setQuery, setPage, reset };
 });

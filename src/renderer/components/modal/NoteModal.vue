@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, LoaderCircle } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { useNotesStore } from '../../stores/notesStore';
 import { useModalsStore } from '../../stores/modals';
@@ -25,10 +26,10 @@ async function save() {
 </script>
 
 <template>
-  <AppDialog title="Новая заметка" @close="modals.closeNoteModal()">
-    <form class="space-y-4" @submit.prevent="save">
-      <label class="block space-y-2 text-xs"
-        ><span class="block text-matrix-muted">Текст заметки</span
+  <AppDialog :busy="saving" title="Новая заметка" @close="modals.closeNoteModal()">
+    <form class="space-y-4" @submit.prevent="save" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save">
+      <label class="block space-y-2 text-sm"
+        ><span class="block font-medium text-matrix-secondary">Текст заметки</span
         ><textarea
           v-model="text"
           rows="6"
@@ -41,9 +42,11 @@ async function save() {
       <p v-if="error" role="alert" class="mx-alert text-xs">{{ error }}</p>
       <button
         class="mx-button mx-button-primary w-full"
-        type="submit"
+        type="submit" title="Сохранить (Ctrl + Enter)"
         :disabled="saving || !text.trim()"
       >
+        <LoaderCircle v-if="saving" aria-hidden="true" class="h-4 w-4 animate-spin" />
+        <Check v-else aria-hidden="true" class="h-4 w-4" />
         {{ saving ? 'Сохраняем…' : 'Сохранить заметку' }}
       </button>
     </form>

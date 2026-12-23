@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SearchMeta } from '../../../shared/ipc/search';
-import { LoaderCircle, Database, AlertTriangle } from 'lucide-vue-next';
+import { LoaderCircle, Database, AlertTriangle, CircleCheck, Timer } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { formatResultCount } from '../../constants/resultPresentation.ts';
 import { describeSearchCoverage, getSearchCoverage } from '../../utils/searchCoverage.ts';
@@ -14,6 +14,11 @@ const props = withDefaults(defineProps<{
   largeResults?: boolean;
 }>(), { meta: null, error: '', received: 0, recordCount: 0 });
 const emit = defineEmits<{ retry: [] }>();
+const statusLabel = computed(() => {
+  if (props.loading) return 'Получение данных…';
+  if (props.meta?.cancelled) return 'Поиск остановлен';
+  return props.error ? 'Запрос не завершён' : 'Запрос завершён';
+});
 const coverage = computed(() => getSearchCoverage(props.meta));
 const notice = computed(() => props.meta && !props.meta.cancelled && !props.loading
   ? describeSearchCoverage(coverage.value) : '');
@@ -23,7 +28,7 @@ const showReceived = computed(() => props.received && props.received !== props.r
 <template>
     <div
       v-if="hasSearched"
-      class="search-result-status flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl px-4 py-3"
+      class="search-result-status flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl px-4 py-2.5"
       role="status"
     >
       <div class="flex items-center gap-2.5">
@@ -34,24 +39,20 @@ const showReceived = computed(() => props.received && props.received !== props.r
         /><Database aria-hidden="true" v-else class="h-4 w-4 text-matrix-accent" />
         <div class="flex items-baseline gap-2">
           <span class="text-sm font-medium text-matrix-secondary">{{ largeResults ? 'Записей' : 'Уникальных записей' }}</span>
-          <span class="text-xl font-semibold tabular-nums text-matrix-strong">{{
+          <span class="text-lg font-semibold tabular-nums text-matrix-strong">{{
             formatResultCount(recordCount)
           }}</span>
         </div>
       </div>
-      <span class="text-sm text-matrix-secondary">{{
-        loading
-          ? 'Получение данных…'
-          : meta?.cancelled
-            ? 'Поиск остановлен'
-            : error
-              ? 'Запрос не завершён'
-              : 'Запрос завершён'
-      }}</span>
+      <span class="inline-flex items-center gap-1.5 text-sm text-matrix-secondary">
+        <CircleCheck v-if="!loading && !meta?.cancelled && !error && !notice" aria-hidden="true" class="h-4 w-4 text-matrix-accent" />
+        {{ statusLabel }}
+      </span>
       <div v-if="showReceived || meta?.took_ms != null"
-        class="flex w-full flex-wrap items-baseline gap-x-4 text-xs tabular-nums text-matrix-muted">
+        class="flex flex-wrap items-baseline gap-x-4 text-xs tabular-nums text-matrix-muted">
         <span v-if="showReceived">Получено от сервера: {{ formatResultCount(received) }}</span>
-        <span v-if="meta?.took_ms != null">{{ formatResultCount(meta.took_ms) }} мс</span>
+        <span v-if="meta?.took_ms != null" class="inline-flex items-center gap-1">
+          <Timer aria-hidden="true" class="h-3.5 w-3.5" />{{ formatResultCount(meta.took_ms) }} мс</span>
       </div>
     </div>
     <div

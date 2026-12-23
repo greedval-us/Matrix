@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
+import { shallowRef, useTemplateRef } from 'vue';
+import QuickNavigation from '../../components/sidebar/QuickNavigation.vue';
+import type { WorkspaceCommand } from '../../composables/useWorkspaceCommands.ts';
+import { useWorkspaceShortcuts } from '../../composables/useWorkspaceShortcuts.ts';
 import Sidebar from '../../components/AppSidebar.vue';
 import NoteModal from '../../components/modal/NoteModal.vue';
 import TaskModal from '../../components/modal/TaskModal.vue';
@@ -8,6 +11,22 @@ import { useModalsStore } from '../../stores/modals';
 
 const mainContent = useTemplateRef<HTMLElement>('mainContent');
 const modalsStore = useModalsStore();
+const navigationOpen = shallowRef(false);
+let selectedCommand: WorkspaceCommand | undefined;
+useWorkspaceShortcuts(mainContent, () => { navigationOpen.value = true; });
+
+function closeNavigation(command?: WorkspaceCommand) {
+  if (!navigationOpen.value) return;
+  selectedCommand = command;
+  navigationOpen.value = false;
+}
+
+function finishNavigation(element: Element) {
+  finishDialogLeave(element);
+  const command = selectedCommand;
+  selectedCommand = undefined;
+  command?.execute();
+}
 </script>
 
 <template>
@@ -15,7 +34,7 @@ const modalsStore = useModalsStore();
     <a href="#main-content" class="mx-skip-link" @click.prevent="mainContent?.focus()">
       Перейти к содержимому
     </a>
-    <Sidebar />
+    <Sidebar @navigate="navigationOpen = true" />
     <main
       ref="mainContent"
       id="main-content"
@@ -28,6 +47,9 @@ const modalsStore = useModalsStore();
         </Transition>
       </router-view>
     </main>
+    <Transition name="dialog" @after-leave="finishNavigation">
+      <QuickNavigation v-if="navigationOpen" @close="closeNavigation" />
+    </Transition>
     <Transition name="dialog" @after-leave="finishDialogLeave">
       <NoteModal v-if="modalsStore.noteModalOpen" />
     </Transition>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchBlocks, searchWindowStart, WINDOW_ROWS } from '../../../src/renderer/utils/searchWindow.ts';
+import { searchBlocks, searchWindowStart, SHIFT_ROWS, WINDOW_ROWS } from '../../../src/renderer/utils/searchWindow.ts';
 
 test('jump keeps both ends of a disk result set in a full window when possible', () => {
   assert.equal(searchWindowStart(1, 500000), 0);
@@ -18,6 +18,12 @@ test('invalid positions never start a disk read', () => {
   for (const position of [0, -5, NaN, 0.5, 51, Infinity]) {
     assert.equal(searchWindowStart(position, 50), null);
   }
+});
+
+test('table blocks preserve the shared row anchor when the disk window shifts', () => {
+  const blocks = [...searchBlocks(WINDOW_ROWS, false, true)];
+  assert.deepEqual(blocks, [{ start: 0, end: SHIFT_ROWS }, { start: SHIFT_ROWS, end: WINDOW_ROWS }]);
+  assert.deepEqual([...searchBlocks(SHIFT_ROWS + 1, true, true)].at(-1), { start: SHIFT_ROWS, end: SHIFT_ROWS + 1 });
 });
 
 test('ordinary and disk-backed searches share block boundaries but keep distinct empty states', () => {

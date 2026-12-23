@@ -10,7 +10,7 @@ defineEmits<{ toggle: [] }>();
     type="button"
     :aria-pressed="selected"
     :class="[
-      'search-field-option flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[13px] font-medium',
+      'search-field-option flex min-w-0 items-center gap-2 border px-2.5 py-1.5 text-left text-[13px] font-medium',
       selected
         ? 'search-field-option-selected border-matrix-accent/30 bg-matrix-accent/10 text-matrix-accent'
         : 'border-matrix-border/80 bg-matrix-panel/70 text-matrix-secondary hover:bg-matrix-raised/70 hover:text-matrix-strong',
@@ -24,6 +24,8 @@ defineEmits<{ toggle: [] }>();
 
 <style scoped>
 .search-field-option {
+  min-height: var(--mx-control-height);
+  border-radius: var(--mx-radius-control);
   transition: background var(--mx-motion-standard), border-color var(--mx-motion-standard),
     color var(--mx-motion-standard), box-shadow var(--mx-motion-standard);
 }

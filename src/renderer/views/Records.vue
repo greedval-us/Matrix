@@ -3,6 +3,7 @@ import { computed, shallowRef } from 'vue';
 import type { Filters } from '../services/records/recordsTypes';
 import PageHeading from '../components/ui/PageHeading.vue';
 import { finishDialogLeave } from '../components/ui/AppDialog.vue';
+import RecordsFilterBar from '../components/records/RecordsFilterBar.vue';
 import RecordsToolbar from '../components/records/RecordsToolbar.vue';
 import RecordsTable from '../components/records/RecordsTable.vue';
 import RecordsPagination from '../components/records/RecordsPagination.vue';
@@ -34,6 +35,8 @@ function applyFilters(filters: Filters) {
           :active-filter-count="activeFilterCount"
           @query="records.setQuery" @sort="records.setSort" @refresh="records.refresh" @create="records.requestCreate"
           @filters="showFilters = true" />
+        <RecordsFilterBar v-if="activeFilterCount" :filters="state.filters" :columns="state.columns"
+          :disabled="busy || !available" @change="applyFilters" />
       </div>
       <RecordsTable :columns="state.columns" :rows="state.rows" :loading="busy" :available="available"
         :error="state.error" :query="state.query" :sort="state.sort" :capabilities="state.capabilities"

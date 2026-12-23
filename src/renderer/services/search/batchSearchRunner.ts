@@ -1,3 +1,4 @@
+import type { BatchObserver } from '../BatchProgress';
 import { errorMessage } from '../../utils/errorMessage.ts';
 import { getExportFormat } from '../export/exportFormats.ts';
 import { safeFileName } from '../../utils/searchQuery.ts';
@@ -20,6 +21,7 @@ interface BatchSearchOptions {
   fileService: Pick<FileService, 'writeFile'>;
   exportResults(data: ParsedResult[], format: FileFormat): Promise<string | Uint8Array>;
   isCancelled(): boolean;
+  progress?: BatchObserver;
   onLog(message: string): void;
 }
 
@@ -34,6 +36,7 @@ export async function runBatchSearch({
   exportResults,
   isCancelled,
   onLog,
+  progress,
 }: BatchSearchOptions) {
   await withSearchClient(
     searchService,
@@ -71,10 +74,14 @@ export async function runBatchSearch({
             const content = await exportResults(results, format.fsFormat);
             if (isCancelled()) break;
             await fileService.writeFile(content, folder + '/' + fileName);
+            progress?.fileSaved();
             onLog('Сохранено: ' + fileName);
           }
+          if (!isCancelled()) progress?.itemFinished(notice ? 'partial' : 'success');
         } catch (error) {
-          if (!isCancelled()) onLog('Ошибка запроса ' + (index + 1) + ': ' + errorMessage(error));
+          if (isCancelled()) break;
+          progress?.itemFinished('failed');
+          onLog('Ошибка запроса ' + (index + 1) + ': ' + errorMessage(error));
         }
       }
       onLog(

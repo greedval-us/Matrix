@@ -1,62 +1,76 @@
 <script setup lang="ts">
-import type { HistoryItem } from '../../../shared/ipc/desktop';
-import { ArrowUpRight, Trash2, History } from 'lucide-vue-next';
+import { computed, shallowRef } from 'vue';
+import { ArrowUpRight, History, Search } from 'lucide-vue-next';
 import { useHistoryStore } from '../../stores/historyStore';
 import { key as labels } from '../../../shared/constants/translateKey';
-import { useRouter } from 'vue-router';
+import { SEARCH_FIELD_OPTIONS } from '../../constants/searchFields';
+import type { SearchField } from '../../../shared/ipc/search';
+import ItemTime from './ItemTime.vue';
+import SectionTitle from '../ui/SectionTitle.vue';
+import SearchBox from '../ui/SearchBox.vue';
+import DeleteAction from '../ui/DeleteAction.vue';
+
 const fieldLabels: Readonly<Record<string, string>> = labels;
 const historyStore = useHistoryStore();
-const router = useRouter();
-function repeatSearch(entry: HistoryItem) {
-  router.push({ name: 'Search', query: { key: entry.key, value: entry.value } });
-}
+const query = shallowRef('');
+const history = computed(() => historyStore.state.history);
+const rows = computed(() => history.value.map(entry => {
+  const field = SEARCH_FIELD_OPTIONS.find(option => option.type === entry.key);
+  const label = fieldLabels[entry.key] || field?.label || entry.key;
+  const keywords = [entry.value, label, field?.label].join(' ').toLowerCase();
+  return { ...entry, field, label, keywords };
+}));
+const entries = computed(() => {
+  const term = query.value.trim().toLowerCase();
+  return term ? rows.value.filter(row => row.keywords.includes(term)) : rows.value;
+});
+const emit = defineEmits<{ repeat: [type: SearchField, value: string] }>();
 </script>
 
 <template>
   <section>
-    <div class="mb-3 flex min-h-9 items-center justify-between gap-3">
-      <h2 class="flex items-baseline gap-2 text-base font-semibold text-matrix-strong">
-        История запросов
-        <span v-if="historyStore.state.history.length" class="text-sm font-normal tabular-nums text-matrix-muted">
-          {{ historyStore.state.history.length }}
-        </span>
-      </h2>
-      <button
-        v-if="historyStore.state.history.length"
-        class="mx-icon-button"
-        aria-label="Очистить историю"
-        title="Очистить историю"
-        @click="historyStore.clearHistory"
-      >
-        <Trash2 aria-hidden="true" class="h-3.5 w-3.5" />
-      </button>
+    <div class="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-3">
+      <SectionTitle title="История запросов" :icon="History" :count="history.length" />
+      <div v-if="history.length" class="flex items-center gap-2">
+        <SearchBox v-model="query" label="Поиск по истории" compact />
+        <DeleteAction label="Очистить историю" :remove="historyStore.clearHistory"
+          description="Все запросы исчезнут из истории. Заметки и задачи сохранятся." />
+      </div>
     </div>
-    <div
-      v-if="!historyStore.state.history.length"
-      class="flex items-center gap-3 rounded-xl bg-matrix-raised/60 px-4 py-5 text-sm text-matrix-muted"
-    >
-      <History aria-hidden="true" class="h-5 w-5 shrink-0" />
-      <p>Здесь появятся ваши запросы.</p>
-    </div>
-    <ul v-else class="relative max-h-64 divide-y divide-matrix-border overflow-y-auto p-1.5">
-      <li v-for="entry in historyStore.state.history" :key="entry.id">
-        <button
-          class="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-matrix-raised"
-          title="Повторить поиск"
-          @click="repeatSearch(entry)"
-        >
-          <span class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <span class="min-w-0 break-words text-sm font-medium text-matrix-strong">
+    <p v-if="!history.length" class="rounded-xl bg-matrix-raised/60 px-4 py-4 text-sm text-matrix-muted">
+      Здесь появятся запросы, которые можно повторить в один клик.
+    </p>
+    <p v-else-if="!entries.length" role="status" class="py-3 text-sm text-matrix-muted">В истории нет совпадений.</p>
+    <ul v-else class="-mx-1.5 max-h-56 divide-y divide-matrix-border overflow-y-auto px-1.5">
+      <li v-for="entry in entries" :key="entry.id">
+        <button type="button" class="history-row group" title="Повторить поиск в новой вкладке"
+          :disabled="!entry.field" @click="entry.field && emit('repeat', entry.field.type, entry.value)">
+          <component :is="entry.field?.icon ?? Search" aria-hidden="true" class="h-4 w-4 shrink-0 text-matrix-muted group-hover:text-matrix-accent" />
+          <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="text-sm font-medium text-matrix-strong [overflow-wrap:anywhere]">
               <span class="sr-only">Повторить поиск. </span>{{ entry.value }}
             </span>
-            <span class="flex flex-wrap gap-x-3 text-xs text-matrix-muted">
-              <span>{{ fieldLabels[entry.key] || entry.key }}</span>
-              <span>{{ new Date(entry.createdAt).toLocaleString('ru-RU') }}</span>
-            </span>
+            <span class="text-xs text-matrix-muted">{{ entry.label }}</span>
           </span>
-          <ArrowUpRight aria-hidden="true" class="h-4 w-4 shrink-0 text-matrix-muted" />
+          <ItemTime :date="entry.createdAt" />
+          <ArrowUpRight aria-hidden="true" class="h-4 w-4 shrink-0 text-matrix-muted transition-transform group-hover:text-matrix-accent motion-safe:group-hover:translate-x-0.5" />
         </button>
       </li>
     </ul>
   </section>
 </template>
+
+<style scoped>
+.history-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  padding: 12px 10px;
+  text-align: left;
+  border-radius: 10px;
+  outline-offset: -3px;
+  transition: background var(--mx-motion-fast);
+}
+.history-row:hover { background: var(--mx-raised); }
+</style>

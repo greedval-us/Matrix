@@ -62,6 +62,8 @@ function sortLabel(column: Column) {
 .records-heading-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .records-sort-button { display: flex; align-items: center; width: 100%; gap: 5px; padding: 3px 0; border-radius: 4px; text-align: left; }
 .records-sort-icon { width: 12px; height: 12px; flex: none; color: var(--mx-muted); transition: opacity var(--mx-motion-fast); }
+.records-heading[aria-sort] { color: var(--mx-accent); box-shadow: inset 0 -2px var(--mx-accent); }
+.records-sort-button:hover:enabled { color: var(--mx-accent); }
 .records-sort-active { color: var(--mx-accent); }
 .records-heading[data-field="date"] { width: 96px; }
 .records-heading[data-field="source_id"] { width: 112px; }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue';
+import { computed, shallowRef, useTemplateRef } from 'vue';
 import { useVirtualSearchResults } from '../../composables/useVirtualSearchResults.ts';
-import { Search } from 'lucide-vue-next';
+import SegmentedChoice from '../ui/SegmentedChoice.vue';
+import { Search, SearchX, PanelsTopLeft, Table2, ChevronUp, Network } from 'lucide-vue-next';
 import SearchResultsStatus from './SearchResultsStatus.vue';
 import SearchSuggestions from './SearchSuggestions.vue';
 import SearchSourceCard from './SearchSourceCard.vue';
@@ -21,13 +22,19 @@ const reportState = computed(() => searchUI.getReportState(props.tabId));
 const { largeResults, loading, error, meta, received, hasSearched, activeBase, bases, recordCount,
   suggestions, notice, copied, savedSources, savingSources, fieldLabel,
   searchRelated, copyValue, saveNote, retry } = props.state;
+const layouts = [
+  { value: 'cards', label: 'Карточки', icon: PanelsTopLeft },
+  { value: 'table', label: 'Таблица', icon: Table2 },
+] as const;
+const layout = shallowRef<typeof layouts[number]['value']>('cards');
+const tabular = computed(() => layout.value === 'table');
 const intro = useTemplateRef('intro');
 const list = useTemplateRef('list');
 const largeList = useTemplateRef('largeList');
 const {
   virtualizer, visibleBlocks, scrollMargin, focusedKey, expandedSources,
   setDetailsExpanded, measureBlock, onFocusOut, scrollToSource: scrollList,
-} = useVirtualSearchResults(props, intro, list);
+} = useVirtualSearchResults(props, intro, list, tabular);
 
 function scrollToSource(source: string) {
   if (largeResults.value) {
@@ -41,11 +48,20 @@ defineExpose({ scrollToSource });
 </script>
 
 <template>
-  <div class="mx-page search-results-page space-y-5">
-    <div ref="intro" class="space-y-5">
-      <h2 class="text-[26px] font-semibold tracking-tight">Результаты</h2>
+  <div class="mx-page search-results-page space-y-[var(--mx-page-gap)]">
+    <div ref="intro" class="space-y-[var(--mx-page-gap)]">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[length:var(--mx-title-size)] font-semibold tracking-tight">Результаты</h2>
+        <SegmentedChoice v-if="recordCount && !reportState?.expanded" v-model="layout" hide-label
+          class="results-layout" label="Вид результатов" :options="layouts" />
+        <button v-else-if="reportState?.expanded && !reportState.loading" type="button"
+          class="mx-button report-hide-action text-xs" :disabled="reportState.saving" @click="searchUI.collapseReport(tabId)">
+          <ChevronUp :size="16" aria-hidden="true" /> Свернуть отчёт
+        </button>
+      </div>
       <button v-if="reportState?.expanded === false" type="button"
         class="mx-button report-show-action" @click="searchUI.expandReport(tabId)">
+        <Network :size="16" aria-hidden="true" />
         {{ reportState.report ? 'Показать собранный отчёт' : 'Показать сведения об отчёте' }}
       </button>
       <ReportPanel v-else-if="reportState" :state="reportState"
@@ -63,13 +79,14 @@ defineExpose({ scrollToSource });
         v-if="!bases.length && !error && !loading && !meta?.cancelled && (hasSearched || !reportState)"
         class="search-results-empty flex flex-col items-center justify-center gap-3 rounded-2xl px-6 py-12 text-center"
       >
-        <Search aria-hidden="true" class="h-6 w-6 text-matrix-muted" />
-        <p class="text-sm text-matrix-muted">
-          {{ hasSearched ? 'Совпадений нет. Попробуйте изменить запрос.' : 'Здесь появятся найденные записи.' }}
+        <component :is="hasSearched ? SearchX : Search" aria-hidden="true" class="h-7 w-7 text-matrix-muted" />
+        <h3 class="text-base font-semibold">{{ hasSearched ? 'Совпадений нет' : 'Начните поиск' }}</h3>
+        <p class="max-w-xs text-sm leading-6 text-matrix-muted">
+          {{ hasSearched ? 'Проверьте введённые данные или уберите одно из полей.' : 'Выберите поля, введите данные и нажмите Enter. Найденные записи будут сгруппированы по источникам.' }}
         </p>
       </div>
     </div>
-    <LargeSearchResults v-if="largeResults" ref="largeList" :tab-id="tabId" :state="state" :viewport="viewport" />
+    <LargeSearchResults v-if="largeResults" ref="largeList" :tabular="tabular" :tab-id="tabId" :state="state" :viewport="viewport" />
     <div v-else-if="bases.length" ref="list" class="search-result-list relative"
       :style="{ height: `${virtualizer.getTotalSize()}px` }">
       <div v-for="{ item, block } in visibleBlocks" :key="block.key" :ref="measureBlock"
@@ -78,7 +95,7 @@ defineExpose({ scrollToSource });
         :style="{ transform: `translateY(${item.start - scrollMargin}px)` }"
         @focusin="focusedKey = block.key"
         @focusout="onFocusOut">
-        <SearchSourceCard :base="block.base" :start="block.start" :end="block.end"
+        <SearchSourceCard :tabular="tabular" :base="block.base" :start="block.start" :end="block.end"
           :active="activeBase === block.base.source" :saved="savedSources.has(block.base.source)"
           :saving="savingSources.has(block.base.source)" :expanded="expandedSources.has(block.base.source)"
           :copied="copied" :field-label="fieldLabel"
@@ -89,6 +106,7 @@ defineExpose({ scrollToSource });
 </template>
 
 <style scoped>
+.results-layout { margin-left: auto; }
 .search-results-page { max-width: 1100px; margin: 0 auto; }
 .search-result-list { overflow-anchor: none; }
 .search-results-empty {

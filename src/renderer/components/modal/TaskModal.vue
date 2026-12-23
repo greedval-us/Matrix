@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, LoaderCircle } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { useTasksStore } from '../../stores/tasksStore';
 import { useModalsStore } from '../../stores/modals';
@@ -25,18 +26,18 @@ async function save() {
 </script>
 
 <template>
-  <AppDialog title="Новая задача" @close="modals.closeTaskModal()">
-    <form class="space-y-4" @submit.prevent="save">
-      <label class="block space-y-2 text-xs"
-        ><span class="block text-matrix-muted">Название</span
+  <AppDialog :busy="saving" title="Новая задача" @close="modals.closeTaskModal()">
+    <form class="space-y-4" @submit.prevent="save" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save">
+      <label class="block space-y-2 text-sm"
+        ><span class="block font-medium text-matrix-secondary">Название</span
         ><input
           v-model="title"
           required
           autofocus
           class="mx-input"
           placeholder="Что нужно сделать?" /></label
-      ><label class="block space-y-2 text-xs"
-        ><span class="block text-matrix-muted">Описание</span
+      ><label class="block space-y-2 text-sm"
+        ><span class="block font-medium text-matrix-secondary">Описание</span
         ><textarea
           v-model="description"
           rows="4"
@@ -47,9 +48,11 @@ async function save() {
       <p v-if="error" role="alert" class="mx-alert text-xs">{{ error }}</p>
       <button
         class="mx-button mx-button-primary w-full"
-        type="submit"
+        type="submit" title="Сохранить (Ctrl + Enter)"
         :disabled="saving || !title.trim()"
       >
+        <LoaderCircle v-if="saving" aria-hidden="true" class="h-4 w-4 animate-spin" />
+        <Check v-else aria-hidden="true" class="h-4 w-4" />
         {{ saving ? 'Сохраняем…' : 'Добавить задачу' }}
       </button>
     </form>

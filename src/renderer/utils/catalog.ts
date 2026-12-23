@@ -1,4 +1,6 @@
 import type { CatalogRow } from '../../shared/ipc/search';
+import { SOURCE_AVAILABLE_TRUST } from '../constants/resultPresentation.ts';
+
 export const ALL_SOURCE_TYPES = 'Все';
 export const UNKNOWN_SOURCE_TYPE = 'Неизвестно';
 export const SORT_ASCENDING = 'asc';
@@ -16,25 +18,31 @@ export const getCatalogCount = (value: string) => parseInt(value) || 0;
 export function getCatalogTypes(rows: CatalogRow[]) {
   return [
     ALL_SOURCE_TYPES,
-    ...Array.from(new Set(rows.map((row) => row.type ?? UNKNOWN_SOURCE_TYPE))).sort(),
+    ...Array.from(new Set(rows.map((row) => row.type || UNKNOWN_SOURCE_TYPE))).sort(),
   ];
 }
 export function selectCatalogRows(
   rows: CatalogRow[],
   {
     selectedType,
+    verifiedOnly,
+    query = '',
     sortKey,
     sortDirection,
   }: {
     selectedType: string;
+    verifiedOnly?: boolean;
+    query?: string;
     sortKey: (typeof CATALOG_COLUMNS)[number]['key'] | null;
     sortDirection: 'asc' | 'desc';
   },
 ) {
-  const selected =
-    selectedType === ALL_SOURCE_TYPES
-      ? [...rows]
-      : rows.filter((row) => (row.type ?? UNKNOWN_SOURCE_TYPE) === selectedType);
+  const term = query.trim().toLowerCase();
+  const selected = rows.filter(row => {
+    if (verifiedOnly && row.trust !== SOURCE_AVAILABLE_TRUST) return false;
+    if (selectedType !== ALL_SOURCE_TYPES && (row.type || UNKNOWN_SOURCE_TYPE) !== selectedType) return false;
+    return !term || row.name?.toLowerCase().includes(term) || row.info?.toLowerCase().includes(term);
+  });
   if (!sortKey) return selected;
   const direction = sortDirection === SORT_ASCENDING ? 1 : -1;
   return selected.sort(
